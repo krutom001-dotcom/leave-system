@@ -147,7 +147,46 @@ table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums
 @media (prefers-reduced-motion:no-preference){.item,.btn{transition:border-color .15s,background .15s}}
 </style>
 <style id="paperCss"></style>
-<link rel="stylesheet" href="polish.css">
+<style>
+/* ชั้นตกแต่งทับบนสไตล์เดิม */
+:root{--brass:#b07d2b;--shadow:0 1px 2px rgba(24,32,51,.06),0 10px 28px -14px rgba(24,32,51,.22)}
+:root[data-theme="dark"],:root:not([data-theme="light"]){}
+body{background:radial-gradient(1100px 360px at 50% -140px,#dde5fb 0,transparent 70%),var(--bg)}
+@media (prefers-color-scheme:dark){body{background:radial-gradient(1100px 360px at 50% -140px,#1d2750 0,transparent 70%),var(--bg)}}
+.top{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.seal{background:linear-gradient(150deg,#2f46a3,#16235f);color:#fff;box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--brass)}
+.top h1{font-size:1.3rem;letter-spacing:-.01em}
+.org{color:var(--muted)}
+.tabs{border-bottom:0;gap:6px;padding-bottom:6px}
+.tab{border:1px solid transparent;border-radius:99px;padding:8px 16px}
+.tab:hover{background:var(--surface);border-color:var(--line)}
+.tab[aria-current="page"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tab .n{background:var(--brass);color:#fff}
+#pane{box-shadow:var(--shadow);border-radius:14px}
+.q{border-left:4px solid var(--brass);border-radius:10px}
+.q .v{font-size:1.5rem}
+.btn{border-radius:10px}
+.btn.primary{box-shadow:0 6px 14px -8px var(--accent)}
+.item{border-radius:12px}
+.item:hover{border-color:var(--accent)}
+.chip{padding:2px 12px}
+.papers{border-radius:12px}
+
+.login{position:fixed;inset:0;z-index:50;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);background:var(--bg);overflow:auto}
+.lg-side{background:linear-gradient(160deg,#1c2b73,#0e1848);color:#eef1ff;padding:clamp(24px,6vw,64px);display:flex;flex-direction:column;justify-content:center;gap:18px}
+.lg-side h1{font-size:clamp(2rem,4.6vw,3.1rem);color:#fff;letter-spacing:-.02em}
+.lg-side p{margin:0;color:#c6cffa;max-width:36ch}
+.stamp{width:84px;height:84px;border-radius:50%;border:2px solid #d9a441;display:grid;place-items:center;color:#d9a441;box-shadow:inset 0 0 0 6px rgba(217,164,65,.14)}
+.lg-side ul{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px;color:#e3e8ff}
+.lg-side li{padding-left:20px;position:relative}
+.lg-side li::before{content:"";position:absolute;left:0;top:.8em;width:10px;height:2px;background:#d9a441}
+.lg-card{align-self:center;justify-self:center;width:min(400px,calc(100% - 32px));background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow);margin:24px 0}
+.lg-card label{display:flex;flex-direction:column;gap:4px;font-weight:500}
+.lg-card input{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:46px;width:100%}
+.lg-err{color:var(--bad);min-height:1.4em;font-size:.92rem}
+@media (max-width:820px){.login{grid-template-columns:minmax(0,1fr)}.lg-side{padding:28px 20px}.lg-side ul{display:none}}
+
+</style>
 
 <div id="login" class="login">
   <div class="lg-side">
@@ -166,7 +205,148 @@ table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums
   </form>
 </div>
 <script src="config.js"></script>
-<script src="backend.js"></script>
+<script>
+/* เชื่อมหน้าเว็บกับ Supabase (เรียกผ่านฟังก์ชัน SQL) + ระบบล็อกอินชื่อผู้ใช้/PIN */
+(function(){
+'use strict';
+var CFG=window.APP_CONFIG||{},KEY='leaveSession',sess=null,me=null,DOCS={},USERS=null,synced=false,subs=[],busy=null;
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var clone=function(x){return x===undefined?undefined:JSON.parse(JSON.stringify(x))};
+var MSG={bad_login:'ชื่อผู้ใช้หรือรหัสไม่ถูกต้อง',locked:'ใส่รหัสผิดหลายครั้ง ลองใหม่ในอีก 5 นาที',duplicate:'มีชื่อผู้ใช้นี้แล้ว',invalid:'กรอกไม่ครบ (ชื่อผู้ใช้อย่างน้อย 3 ตัว รหัสอย่างน้อย 4 ตัว)',forbidden:'ไม่มีสิทธิ์ทำรายการนี้',too_big:'ข้อมูลใหญ่เกินไป'};
+function note(m){var t=$('#toast');if(!t)return;t.innerHTML='<div>'+esc(m)+'</div>';clearTimeout(note.t);note.t=setTimeout(function(){t.innerHTML=''},3800)}
+
+async function rpc(fn,args){
+  if(!CFG.url||/xxxx/.test(CFG.url))throw Object.assign(new Error('config'),{code:'config'});
+  var h={'Content-Type':'application/json',apikey:CFG.key};
+  if(/^eyJ/.test(CFG.key))h.Authorization='Bearer '+CFG.key;
+  var r=await fetch(CFG.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args||{})});
+  var j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){
+    var m=(j&&j.message)||'error';
+    if(m==='unauthorized'){localStorage.removeItem(KEY);location.reload()}
+    throw Object.assign(new Error(m),{code:m==='forbidden'?'invalid_argument':'error',msg:m});
+  }
+  return j;
+}
+
+/* ---- แคชข้อมูลและการแจ้งเปลี่ยน (แทน onSnapshot) ---- */
+function plain(x){return x&&typeof x==='object'&&!Array.isArray(x)}
+function merge(a,b){Object.keys(b).forEach(function(k){if(plain(b[k])&&plain(a[k]))merge(a[k],b[k]);else a[k]=b[k]})}
+function slice(s){
+  if(s.kind==='doc')return DOCS[s.path];
+  if(s.path==='users')return USERS||[];
+  var p=s.path+'/';
+  return Object.keys(DOCS).filter(function(k){return k.indexOf(p)===0&&k.indexOf('/',p.length)<0}).sort().map(function(k){return [k.slice(p.length),DOCS[k]]});
+}
+function snap(s){
+  var v=slice(s);
+  if(s.kind==='doc')return {exists:v!==undefined,data:function(){return clone(v)}};
+  if(s.path==='users')return {docs:v.map(function(u){return {id:u.id,data:function(){return clone(u)}}})};
+  return {docs:v.map(function(e){return {id:e[0],data:function(){return clone(e[1])}}})};
+}
+function notify(){
+  if(!synced)return;
+  subs.forEach(function(s){
+    var v=slice(s),j=JSON.stringify(v===undefined?null:v);
+    if(j!==s.last){s.last=j;try{s.cb(snap(s))}catch(e){console.error(e)}}
+  });
+}
+function reg(s){s.last=null;subs.push(s);notify()}
+function sync(){
+  if(busy)return busy;
+  busy=rpc('app_sync',{p_tok:sess}).then(function(r){
+    DOCS={};r.docs.forEach(function(d){DOCS[d.path]=d.data});USERS=r.users;synced=true;notify();
+  }).catch(function(e){console.warn(e)}).then(function(){busy=null});
+  return busy;
+}
+function dref(path){return {
+  get:async function(){await sync();return snap({kind:'doc',path:path})},
+  set:async function(d){d=clone(d);await rpc('app_set',{p_tok:sess,p_path:path,p_data:d});DOCS[path]=d;notify()},
+  update:async function(p){var c=clone(DOCS[path])||{};merge(c,clone(p));return this.set(c)},
+  delete:async function(){await rpc('app_del',{p_tok:sess,p_path:path});delete DOCS[path];notify()},
+  onSnapshot:function(cb){reg({kind:'doc',path:path,cb:cb})}
+}}
+var db={doc:dref,collection:function(n){return {onSnapshot:function(cb){reg({kind:'coll',path:n,cb:cb})}}}};
+
+/* ---- ตัวเชื่อมที่หน้าแอปเรียกใช้ ---- */
+var ready=new Promise(function(res){window.__ready=res});
+var user={
+  id:async function(){return me.uid},
+  me:async function(){return {name:me.name}},
+  isOwner:async function(){return !!me.is_admin},
+  canEdit:async function(){return !!me.is_admin||(me.roles||[]).length>0},
+  can:async function(){return true}
+};
+var dl={save:async function(o){
+  var csv=/\.csv$/i.test(o.filename),a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([o.data],{type:(csv?'text/csv':'text/html')+';charset=utf-8'}));
+  a.download=o.filename;document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
+}};
+window.claude={use:async function(n){await ready;return n==='db'?db:n==='user'?user:dl}};
+
+/* ---- ล็อกอิน ---- */
+if(localStorage.getItem(KEY))$('#login').hidden=true;
+function start(){
+  $('#login').hidden=true;$('#logout').hidden=false;
+  setInterval(sync,15000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)sync()});
+  window.__ready();
+}
+async function login(e){
+  e.preventDefault();
+  var b=$('#lg-b'),er=$('#lg-err');er.textContent='';b.disabled=true;
+  try{
+    var r=await rpc('app_login',{p_user:$('#lg-u').value,p_pin:$('#lg-p').value});
+    if(r.error){er.textContent=MSG[r.error]||'เข้าสู่ระบบไม่ได้';b.disabled=false;return}
+    sess=r.token;me=r;localStorage.setItem(KEY,sess);$('#lg-p').value='';start();
+  }catch(x){er.textContent=x.code==='config'?'ยังไม่ได้ตั้งค่า config.js':'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองอีกครั้ง'}
+  b.disabled=false;
+}
+async function logout(){
+  try{await rpc('app_logout',{p_tok:sess})}catch(e){}
+  localStorage.removeItem(KEY);location.reload();
+}
+document.addEventListener('DOMContentLoaded',async function(){
+  $('#lgf').addEventListener('submit',login);
+  $('#logout').addEventListener('click',logout);
+  var tok=localStorage.getItem(KEY);
+  if(tok){
+    try{me=await rpc('app_me',{p_tok:tok});sess=tok;start();return}
+    catch(e){if(e.code!=='config')localStorage.removeItem(KEY)}
+  }
+  $('#login').hidden=false;
+});
+
+/* ---- จัดการบัญชีผู้ใช้ (แท็บ ตั้งค่า สำหรับผู้ดูแลระบบ) ---- */
+window.__staffList=function(S){
+  var us=window.__users;
+  if(us&&us.length)return us.map(function(u){return {id:u.id,p:S.staff[u.id]||{name:u.name,position:'ยังไม่ลงทะเบียนโปรไฟล์'}}});
+  return Object.keys(S.staff).map(function(k){return {id:k,p:S.staff[k]}});
+};
+window.__usersHtml=function(){
+  var us=window.__users||[];
+  return '<div class="section"><h2>บัญชีผู้ใช้</h2><p class="muted small">สร้างชื่อผู้ใช้และ PIN ให้บุคลากรแต่ละคน แล้วแจ้งให้เข้าสู่ระบบและลงทะเบียนโปรไฟล์ในครั้งแรก</p>'
+   +'<div class="inl" style="margin-bottom:10px"><label class="lbl">ชื่อผู้ใช้<input id="u-user" autocomplete="off"></label><label class="lbl">ชื่อ–สกุล<input id="u-name" autocomplete="off"></label><label class="lbl">PIN หรือรหัสผ่าน<input id="u-pin" autocomplete="new-password"></label>'
+   +'<label class="lbl" style="flex:none;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="u-adm" style="width:20px;height:20px;min-height:0">ผู้ดูแลระบบ</label><button class="btn primary" data-u="add">เพิ่มบัญชี</button></div>'
+   +(us.length?'<div class="tbl-wrap"><table class="t"><thead><tr><th>ชื่อผู้ใช้</th><th>ชื่อ–สกุล</th><th>สิทธิ์</th><th></th></tr></thead><tbody>'
+     +us.map(function(u){return '<tr><td>'+esc(u.username)+'</td><td>'+esc(u.name)+'</td><td>'+(u.is_admin?'ผู้ดูแลระบบ':'ผู้ใช้')+'</td><td><button class="btn sm" data-u="pin" data-id="'+esc(u.id)+'">ตั้ง PIN ใหม่</button> <button class="btn sm danger" data-u="del" data-id="'+esc(u.id)+'">ลบ</button></td></tr>'}).join('')
+     +'</tbody></table></div>':'<div class="empty">ยังไม่มีบัญชี</div>')+'</div>';
+};
+document.addEventListener('click',async function(e){
+  var b=e.target.closest('[data-u]');if(!b)return;
+  var a=b.getAttribute('data-u'),id=b.getAttribute('data-id');
+  try{
+    if(a==='add'){await rpc('app_user_add',{p_tok:sess,p_user:$('#u-user').value,p_name:$('#u-name').value,p_pin:$('#u-pin').value,p_admin:$('#u-adm').checked});note('เพิ่มบัญชีแล้ว')}
+    if(a==='pin'){var p=prompt('ตั้ง PIN หรือรหัสผ่านใหม่ (อย่างน้อย 4 ตัว)');if(!p)return;await rpc('app_user_pin',{p_tok:sess,p_uid:id,p_pin:p});note('เปลี่ยน PIN แล้ว')}
+    if(a==='del'){if(!confirm('ลบบัญชีนี้? ใบลาเดิมยังอยู่ในระบบ'))return;await rpc('app_user_del',{p_tok:sess,p_uid:id});note('ลบบัญชีแล้ว')}
+    await sync();
+  }catch(err){note(MSG[err.msg]||'ทำรายการไม่สำเร็จ')}
+});
+})();
+
+</script>
 <div class="wrap">
   <header class="top">
     <div class="brand">

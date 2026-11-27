@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#243a8c">
+<title>ระบบลาออนไลน์</title>
+<style>[hidden]{display:none!important}</style>
+</head><body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600&family=Sarabun:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: slim top bar, scrollable role tabs, list column on the left and a paper-form pane on the right (stacked on phones). */
+:root{
+  --bg:#f2f4f9; --surface:#ffffff; --surface2:#e9edf6; --ink:#182033; --muted:#566079; --line:#d6dce9;
+  --accent:#243a8c; --accent-ink:#ffffff;
+  --ok:#16754f; --ok-bg:#dff3ea; --warn:#8a5300; --warn-bg:#fdf0d5; --bad:#a8261e; --bad-bg:#fbe3e0;
+  --paper:#ffffff; --sigink:#12236b;
+  --font-body:'Sarabun','Noto Sans Thai',system-ui,sans-serif;
+  --font-head:'Prompt','Sarabun','Noto Sans Thai',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#101420; --surface:#181e2e; --surface2:#222a3f; --ink:#e6e9f3; --muted:#9ba5bd; --line:#2c3550;
+    --accent:#9db0ff; --accent-ink:#0c1230;
+    --ok:#6fd8a8; --ok-bg:#16382b; --warn:#f1be66; --warn-bg:#3a2d12; --bad:#ff9a90; --bad-bg:#42201d;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#101420; --surface:#181e2e; --surface2:#222a3f; --ink:#e6e9f3; --muted:#9ba5bd; --line:#2c3550;
+  --accent:#9db0ff; --accent-ink:#0c1230;
+  --ok:#6fd8a8; --ok-bg:#16382b; --warn:#f1be66; --warn-bg:#3a2d12; --bad:#ff9a90; --bad-bg:#42201d;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 80px}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-head);font-weight:600;margin:0;line-height:1.3;text-wrap:balance}
+h2{font-size:1.2rem} h3{font-size:1.02rem}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:6px 0 14px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.seal{flex:none;width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.org{font-size:.82rem;color:var(--muted)}
+.top h1{font-size:1.35rem}
+.who{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.9rem}
+.who b{font-weight:600}
+
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:18px;scrollbar-width:thin}
+.tab{flex:none;background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;cursor:pointer;color:var(--muted);font-weight:500;min-height:44px}
+.tab[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.tab .n{display:inline-block;min-width:1.5em;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--warn-bg);color:var(--warn);font-size:.8rem;text-align:center}
+
+#main{display:block}
+#main.has-pane{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px;align-items:start}
+#main.has-pane #view{order:1}
+#main.has-pane #pane{order:2}
+@media (max-width:980px){#main.has-pane{grid-template-columns:minmax(0,1fr)}#main.has-pane #pane{order:0}}
+#pane{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.pane-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.section{margin-bottom:26px;min-width:0}
+.section>h2,.section>.sh{margin-bottom:10px}
+.sh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.muted{color:var(--muted)} small,.small{font-size:.86rem}
+.notice{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:14px}
+.notice.info{background:var(--surface2);color:var(--ink)}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--muted)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:500}
+.btn:hover{background:var(--surface2)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.ghost{background:none}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:.9rem}
+
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;flex-direction:column;gap:6px;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.item:hover{border-color:var(--accent)}
+.i-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.i-sub{color:var(--muted);font-size:.9rem}
+.chip{display:inline-block;padding:1px 10px;border-radius:99px;font-size:.82rem;font-weight:500;white-space:nowrap}
+.chip.wait{background:var(--warn-bg);color:var(--warn)}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.chip.bad{background:var(--bad-bg);color:var(--bad)}
+.chip.role{background:var(--surface2);color:var(--ink)}
+.steps{display:flex;gap:4px;flex-wrap:wrap}
+.stp{display:inline-flex;align-items:center;gap:5px;font-size:.78rem;color:var(--muted);padding-right:8px}
+.stp i{width:10px;height:10px;border-radius:50%;border:2px solid var(--line);display:inline-block}
+.stp.done{color:var(--ink)} .stp.done i{background:var(--ok);border-color:var(--ok)}
+.stp.now{color:var(--warn);font-weight:600} .stp.now i{border-color:var(--warn)}
+.stp.bad{color:var(--bad);font-weight:600} .stp.bad i{background:var(--bad);border-color:var(--bad)}
+
+.quota{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:20px}
+.q{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.q .l{font-size:.85rem;color:var(--muted)}
+.q .v{font-family:var(--font-head);font-size:1.3rem;font-variant-numeric:tabular-nums}
+
+.form{display:flex;flex-direction:column;gap:12px}
+.form label,.lbl{display:flex;flex-direction:column;gap:4px;font-weight:500;font-size:.95rem;min-width:0}
+.form input,.form textarea,.form select,.filters input,.filters select,.inl input{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px;width:100%;min-width:0}
+.form textarea{min-height:72px;resize:vertical}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:520px){.row2{grid-template-columns:minmax(0,1fr)}}
+.seg{display:flex;gap:6px;flex-wrap:wrap;border:0;padding:0;margin:0}
+.seg legend{font-weight:500;font-size:.95rem;margin-bottom:4px;padding:0}
+.seg label{flex-direction:row;align-items:center;gap:0;font-weight:500}
+.seg input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.seg span{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
+.seg input:checked+span{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.seg input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.hint{font-weight:400;color:var(--muted);font-size:.85rem}
+
+.sigpad{border:1px solid var(--line);border-radius:8px;background:var(--paper);touch-action:none;width:100%;max-width:420px;aspect-ratio:3/1;display:block;cursor:crosshair}
+.sigbox{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px;max-width:420px}
+.sig{width:100%;height:auto;max-height:90px;display:block}
+
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table.t{border-collapse:collapse;width:100%;font-size:.92rem}
+table.t th,table.t td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t th{background:var(--surface2);font-weight:600}
+table.t tr:last-child td{border-bottom:0}
+table.t tbody tr.clk{cursor:pointer} table.t tbody tr.clk:hover{background:var(--surface2)}
+table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums}
+
+.tl{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:8px}
+.tl li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;font-size:.92rem}
+.tl .dot{width:12px;height:12px;border-radius:50%;margin-top:6px;border:2px solid var(--line)}
+.tl .dot.ok{background:var(--ok);border-color:var(--ok)} .tl .dot.bad{background:var(--bad);border-color:var(--bad)} .tl .dot.now{border-color:var(--warn)}
+.tl .note{color:var(--muted)}
+.papers{overflow-x:auto;margin:10px 0 16px;background:var(--surface2);padding:12px;border-radius:10px}
+.act{border-top:1px solid var(--line);padding-top:14px;margin-top:6px}
+.inl{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.inl>*{flex:1 1 150px;min-width:0}
+.inl>button{flex:none}
+.rolecell{display:flex;gap:12px;flex-wrap:wrap}
+.rolecell label{display:flex;align-items:center;gap:6px;font-size:.92rem}
+.rolecell input{width:20px;height:20px;min-height:0}
+#toast{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;pointer-events:none;padding:0 max(16px,env(safe-area-inset-left,0px)) calc(14px + env(safe-area-inset-bottom,0px))}
+#toast div{background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;max-width:520px;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+@media (prefers-reduced-motion:no-preference){.item,.btn{transition:border-color .15s,background .15s}}
+</style>
+<style id="paperCss"></style>
+<link rel="stylesheet" href="polish.css">
+
+<div id="login" class="login">
+  <div class="lg-side">
+    <div class="stamp" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/><path d="M10 13l2 2 4-4"/></svg></div>
+    <h1>ระบบลาออนไลน์</h1>
+    <p>ศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา</p>
+    <ul><li>ยื่นใบลาและลงนามบนหน้าจอ</li><li>ติดตามสถานะตามลำดับการพิจารณา</li><li>ดาวน์โหลดใบลาตามแบบ พร้อมสั่งพิมพ์</li></ul>
+  </div>
+  <form class="lg-card" id="lgf" autocomplete="on">
+    <h2>เข้าสู่ระบบ</h2>
+    <label>ชื่อผู้ใช้<input id="lg-u" autocomplete="username" autocapitalize="none" required></label>
+    <label>รหัสผ่านหรือ PIN<input id="lg-p" type="password" autocomplete="current-password" required></label>
+    <div id="lg-err" class="lg-err" role="alert"></div>
+    <button class="btn primary" id="lg-b" type="submit">เข้าสู่ระบบ</button>
+    <p class="hint" style="margin:0">ลืมรหัสผ่าน ติดต่อผู้ดูแลระบบเพื่อตั้งรหัสใหม่</p>
+  </form>
+</div>
+<script src="config.js"></script>
+<script src="backend.js"></script>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="seal" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/><path d="M10 13l2 2 4-4"/></svg>
+      </div>
+      <div style="min-width:0"><div class="org" id="orgname">ศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา</div><h1>ระบบลาออนไลน์</h1></div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="who" id="who"></div><button class="btn sm" id="logout" hidden>ออกจากระบบ</button></div>
+  </header>
+  <nav class="tabs" id="nav" aria-label="เมนู"></nav>
+  <main id="main"><section id="pane" hidden></section><section id="view"><div class="empty">กำลังเชื่อมต่อ…</div></section></main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+/* ---------- helpers ---------- */
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var TH_M=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+var TH_MS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function pad(n){return String(n).padStart(2,'0')}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function parse(s){var p=String(s).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])}
+function today(){return iso(new Date())}
+function thShort(s){if(!s)return '-';var d=parse(s);return d.getDate()+' '+TH_MS[d.getMonth()]+' '+String(d.getFullYear()+543).slice(2)}
+function thLong(s){if(!s)return '';var d=parse(s);return d.getDate()+' '+TH_M[d.getMonth()]+' '+(d.getFullYear()+543)}
+function fyOf(s){var d=parse(s);return d.getFullYear()+(d.getMonth()>=9?1:0)}
+function workdays(a,b,hol){
+  if(!a||!b)return 0;var d=parse(a),e=parse(b);if(isNaN(d)||isNaN(e)||e<d)return 0;
+  if((e-d)/864e5>400)return 0;
+  var H={};(hol||[]).forEach(function(h){H[h]=1});var n=0;
+  while(d<=e){var w=d.getDay();if(w!==0&&w!==6&&!H[iso(d)])n++;d.setDate(d.getDate()+1)}
+  return n;
+}
+var TYPES={sick:{label:'ป่วย',title:'ขอลาป่วย'},personal:{label:'กิจส่วนตัว',title:'ขอลากิจส่วนตัว'},maternity:{label:'คลอดบุตร',title:'ขอลาคลอดบุตร'}};
+var TYPE_KEYS=['sick','personal','maternity'];
+var DEFAULT_ORG='ศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา';
+var DIRECTOR_POS='ผู้อำนวยการศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา';
+var DEPUTY_POS='รองผู้อำนวยการศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา';
+var ST_LABEL={wait_hr:'รอเจ้าหน้าที่บุคคลตรวจสอบ',wait_head:'รอความเห็นหัวหน้างาน',wait_dep:'รอรองผู้อำนวยการพิจารณา',wait_dir:'รอผู้อำนวยการพิจารณา',approved:'อนุญาตแล้ว',rejected:'ไม่อนุญาต',returned:'ส่งกลับให้แก้ไข'};
+var ST_CLS={wait_hr:'wait',wait_head:'wait',wait_dep:'wait',wait_dir:'wait',approved:'ok',rejected:'bad',returned:'bad'};
+var ROLE_LABEL={hr:'เจ้าหน้าที่บุคคล',head:'หัวหน้างาน',dep:'รองผู้อำนวยการ',dir:'ผู้อำนวยการ'};
+
+/* ---------- state ---------- */
+var S={db:null,user:null,dl:null,uid:null,isOwner:false,canEdit:false,canWrite:null,meName:'',
+  cfg:{},profile:null,roles:{},myRoles:[],myReqs:[],myAppr:{},staff:{},leaves:{},appr:{},
+  ready:{},tab:'mine',pane:null,slow:false,err:'',busy:false,f:{fy:'',type:'',status:'',q:''},rendered:false};
+var holidays=function(){return (S.cfg.holidays||[]).map(function(h){return h.d})};
+function org(){return S.cfg.orgName||DEFAULT_ORG}
+function ownerAll(){return S.isOwner&&S.cfg.ownerAll!==false}
+function has(r){return S.myRoles.indexOf(r)>=0||ownerAll()}
+
+/* ---------- domain ---------- */
+function statusOf(a){
+  a=a||{};
+  if(a.hr&&a.hr.decision==='return')return 'returned';
+  if(a.dir)return a.dir.decision==='approve'?'approved':'rejected';
+  if(a.dep)return 'wait_dir';
+  if(a.head)return 'wait_dep';
+  if(a.hr)return 'wait_head';
+  return 'wait_hr';
+}
+function rows(){
+  var out=[];
+  if(S.canEdit){
+    Object.keys(S.leaves).forEach(function(uid){
+      ((S.leaves[uid]||{}).requests||[]).forEach(function(r){out.push({uid:uid,r:r,a:((S.appr[uid]||{})[r.id])||{}})});
+    });
+  }else{
+    S.myReqs.forEach(function(r){out.push({uid:S.uid,r:r,a:S.myAppr[r.id]||{}})});
+  }
+  return out;
+}
+function statsFor(uid,r){
+  var list=S.canEdit?((S.leaves[uid]||{}).requests||[]):S.myReqs;
+  var ap=S.canEdit?(S.appr[uid]||{}):S.myAppr;
+  var fy=fyOf(r.start||today());
+  var prev={},cur={},last=null;
+  TYPE_KEYS.forEach(function(k){prev[k]={n:0,d:0};cur[k]={n:0,d:0}});
+  list.forEach(function(q){
+    if(q.id===r.id)return;
+    if(statusOf(ap[q.id])!=='approved')return;
+    if(!q.start||!r.start||q.start>=r.start)return;
+    if(fyOf(q.start)===fy&&prev[q.type]){prev[q.type].n++;prev[q.type].d+=q.days||0}
+    if(q.type===r.type&&(!last||q.start>last.start))last=q;
+  });
+  if(cur[r.type])cur[r.type]={n:1,d:r.days||0};
+  return {fy:fy,prev:prev,cur:cur,last:last};
+}
+function sigSvg(sig){
+  if(!sig||!sig.d||!/^[ML0-9. \-]+$/.test(sig.d))return '';
+  return '<svg class="sig" viewBox="0 0 360 120" preserveAspectRatio="xMidYMid meet"><path d="'+sig.d+'" fill="none" stroke="#12236b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+
+/* ---------- paper form ---------- */
+var PAPER_CSS=[
+'.paper{background:#fff;color:#111;font-family:"Sarabun","Noto Sans Thai",sans-serif;font-size:15px;line-height:1.8;padding:28px 34px;border:1px solid #cfd5e3;max-width:780px;margin:0 auto;box-sizing:border-box;min-width:560px}',
+'.paper h2{font-family:"Sarabun","Noto Sans Thai",sans-serif;font-size:1.2em;text-align:center;margin:0 0 8px;font-weight:700;color:#111}',
+'.paper .r{text-align:right}',
+'.paper .ind{text-indent:2.4em;margin:0}',
+'.paper .u{display:inline-block;border-bottom:1px dotted #444;padding:0 6px;min-width:56px;text-indent:0;line-height:1.5;text-align:center}',
+'.paper .cb{display:inline-block;width:.85em;height:.85em;border:1.5px solid #111;margin:0 5px;vertical-align:-1px;position:relative}',
+'.paper .cb.on::after{content:"";position:absolute;left:.2em;top:-.28em;width:.3em;height:.7em;border:solid #111;border-width:0 2px 2px 0;transform:rotate(40deg)}',
+'.paper .sg{margin-left:auto;width:min(310px,72%);text-align:center;margin-top:6px}',
+'.paper .sg svg.sig{max-height:54px;height:54px;width:100%;margin:0}',
+'.paper .sg .ln{min-height:54px;display:flex;align-items:flex-end;justify-content:center}',
+'.paper .g2{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px;margin-top:16px}',
+'.paper .g2>div{min-width:0}',
+'.paper table.st{width:100%;border-collapse:collapse;font-size:.88em;text-align:center;line-height:1.5}',
+'.paper table.st th,.paper table.st td{border:1px solid #111;padding:2px 4px;font-weight:400}',
+'.paper table.st td:first-child{text-align:left}',
+'.paper .sm{font-size:.9em;line-height:1.55}',
+'.paper b{font-weight:700}',
+'@media (max-width:620px){.paper{min-width:0;padding:18px 16px}.paper .g2{grid-template-columns:1fr}}'
+].join('\n');
+$('#paperCss').textContent=PAPER_CSS;
+
+function U(v,w){return v?'<span class="u">'+esc(v)+'</span>':'<span class="u" style="min-width:'+(w||70)+'px">&nbsp;</span>'}
+function CB(on){return '<span class="cb'+(on?' on':'')+'"></span>'}
+function sgn(sig,name,posLine,label,dateIso,tail,noPre){
+  return '<div class="sg"><div class="ln">'+sigSvg(sig)+'</div>'
+   +'<div>'+(label?esc(label)+' ':'')+'('+(name?esc(name):'....................................')+')'+(tail?' '+esc(tail):'')+'</div>'
+   +(posLine!=null?'<div>'+(noPre?'':'ตำแหน่ง ')+(posLine?esc(posLine):'....................................')+'</div>':'')
+   +(dateIso?'<div class="sm">'+esc(thLong(dateIso))+'</div>':'')+'</div>';
+}
+function cnt(n){return n?n:'-'}
+function paperHtml(r,a,st,cfg){
+  a=a||{};cfg=cfg||{};
+  var d=parse(r.date||today());
+  var T=TYPES[r.type]||TYPES.sick;
+  var L=st.last;
+  var tot={};TYPE_KEYS.forEach(function(k){tot[k]={n:st.prev[k].n+st.cur[k].n,d:st.prev[k].d+st.cur[k].d}});
+  var rowsH=TYPE_KEYS.map(function(k){
+    return '<tr><td>'+TYPES[k].label+'</td><td>'+cnt(st.prev[k].n)+'</td><td>'+cnt(st.prev[k].d)+'</td><td>'+cnt(st.cur[k].n)+'</td><td>'+cnt(st.cur[k].d)+'</td><td>'+cnt(tot[k].n)+'</td><td>'+cnt(tot[k].d)+'</td></tr>';
+  }).join('');
+  var hr=a.hr&&a.hr.decision==='ok'?a.hr:null;
+  var head=a.head||null,dep=a.dep||null,dir=a.dir||null;
+  return '<div class="paper">'
+  +'<h2>แบบใบลาป่วย กิจส่วนตัว ลาคลอดบุตร</h2>'
+  +'<div class="r">เขียนที่ '+esc(cfg.orgName||DEFAULT_ORG)+'</div>'
+  +'<div class="r">วันที่ '+U(String(d.getDate()),40)+' เดือน '+U(TH_M[d.getMonth()],90)+' พ.ศ. '+U(String(d.getFullYear()+543),56)+'</div>'
+  +'<div>เรื่อง '+U(T.title,200)+'</div>'
+  +'<div>เรียน ผู้อำนวยการศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา</div>'
+  +'<p class="ind">ข้าพเจ้า '+U(r.name,170)+' ตำแหน่ง '+U(r.position,150)+' สังกัด '+esc(cfg.orgName||DEFAULT_ORG)+' สังกัดสำนักบริหารงานการศึกษาพิเศษ สำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน กระทรวงศึกษาธิการ</p>'
+  +'<p class="ind">ขอลา '+CB(r.type==='sick')+'ป่วย '+CB(r.type==='personal')+'กิจส่วนตัว '+CB(r.type==='maternity')+'คลอดบุตร เนื่องจาก '+U(r.reason,260)+'</p>'
+  +'<p class="ind">ตั้งแต่วันที่ '+U(thLong(r.start),120)+' ถึงวันที่ '+U(thLong(r.end),120)+' มีกำหนด '+U(r.days?String(r.days):'',44)+' วัน</p>'
+  +'<p class="ind">ข้าพเจ้าได้ลา '+CB(L&&L.type==='sick')+'ป่วย '+CB(L&&L.type==='personal')+'กิจส่วนตัว '+CB(L&&L.type==='maternity')+'คลอดบุตร ครั้งสุดท้ายตั้งแต่วันที่ '+U(L?thLong(L.start):'',110)+' ถึงวันที่ '+U(L?thLong(L.end):'',110)+' มีกำหนด '+U(L?String(L.days):'',40)+' วัน ระหว่างลาจะติดต่อข้าพเจ้าได้ที่ '+U(r.contact,200)+' หมายเลขโทรศัพท์ '+U(r.phone,110)+' และมอบหมายให้ '+U(r.substitute,160)+' ปฏิบัติหน้าที่แทน</p>'
+  +'<div class="sg" style="margin-top:10px"><div>ขอแสดงความนับถือ</div></div>'
+  +sgn(r.sig,r.name,r.position||'','(ลงชื่อ)')
+  +sgn(r.subSig,r.substitute||'',r.substitutePos||'','(ลงชื่อ)',null,'ผู้ปฏิบัติหน้าที่แทน')
+  +'<div class="g2">'
+   +'<div><b>สถิติการลาในปีงบประมาณ '+(st.fy+543)+'</b>'
+    +'<table class="st"><tr><th rowspan="2">ประเภทการลา</th><th colspan="2">ลามาแล้ว (วันทำการ)</th><th colspan="2">ลาครั้งนี้ (วันทำการ)</th><th colspan="2">รวมเป็น (วันทำการ)</th></tr><tr><th>ครั้ง</th><th>วัน</th><th>ครั้ง</th><th>วัน</th><th>ครั้ง</th><th>วัน</th></tr>'+rowsH+'</table>'
+    +'<div style="margin-top:8px">'+sgn(hr&&hr.sig,hr&&hr.name,hr?(hr.position||''):'','ลงชื่อ',hr&&hr.at?hr.at.slice(0,10):'','ผู้ตรวจสอบ')+'</div>'
+   +'</div>'
+   +'<div><b>ความเห็นของรองผู้อำนวยการ/หัวหน้างานหน่วยบริการ</b>'
+    +'<div class="sm">'+(head&&head.note?U(head.note,260):U('',260))+'</div>'
+    +sgn(head&&head.sig,head?head.name:'',head?(head.position||''):'','ลงชื่อ',head&&head.at?head.at.slice(0,10):'')
+   +'</div>'
+   +'<div><div class="sm">'+CB(dep&&dep.decision==='agree')+'เห็นควรอนุญาต '+CB(dep&&dep.decision==='disagree')+'ไม่เห็นควรอนุญาต</div>'
+    +'<div class="sm">'+(dep&&dep.note?U(dep.note,200):U('',200))+'</div>'
+    +sgn(dep&&dep.sig,dep?dep.name:(cfg.deputyName||''),DEPUTY_POS,'ลงชื่อ',dep&&dep.at?dep.at.slice(0,10):'',null,true)
+   +'</div>'
+   +'<div><div class="sm">'+CB(dir&&dir.decision==='approve')+'อนุญาต '+CB(dir&&dir.decision==='reject')+'ไม่อนุญาต</div>'
+    +'<div class="sm">'+(dir&&dir.note?U(dir.note,200):U('',200))+'</div>'
+    +sgn(dir&&dir.sig,dir?dir.name:(cfg.directorName||''),DIRECTOR_POS,'ลงชื่อ',dir&&dir.at?dir.at.slice(0,10):'',null,true)
+   +'</div>'
+  +'</div></div>';
+}
+function paperDoc(r,a,st){
+  return '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>ใบลา '+esc(r.name)+' '+esc(r.start)+'</title>'
+   +'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap">'
+   +'<style>'+PAPER_CSS+'@page{size:A4;margin:12mm}body{margin:0;background:#fff}.paper{border:0;max-width:none;min-width:0}'
+   +'svg.sig{display:block}</style></head><body>'+paperHtml(r,a,st,S.cfg)+'</body></html>';
+}
+
+/* ---------- ui bits ---------- */
+var toastT;
+function toast(m){var t=$('#toast');t.innerHTML='<div>'+esc(m)+'</div>';clearTimeout(toastT);toastT=setTimeout(function(){t.innerHTML=''},3800)}
+function errMsg(e){
+  var c=e&&e.code;
+  if(c==='invalid_argument')return 'บันทึกไม่ได้ บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้';
+  if(c==='quota_exceeded')return 'พื้นที่เก็บข้อมูลเต็ม กรุณาแจ้งผู้ดูแลระบบ';
+  if(c==='declined')return '';
+  return 'เกิดข้อผิดพลาด ลองอีกครั้ง';
+}
+function steps(a){
+  var s=statusOf(a);var lab=['ยื่นใบลา','บุคคลตรวจ','หน.งาน','รองฯ','ผอ.'];
+  var done=[true,!!(a.hr&&a.hr.decision==='ok'),!!(a.head||a.dep),!!a.dep,!!a.dir];var now=false;
+  return '<span class="steps">'+lab.map(function(l,i){
+    var c='';
+    if(s==='returned'&&i===1)c='bad';
+    else if(s==='rejected'&&i===4)c='bad';
+    else if(done[i])c='done';
+    else if(!now&&s!=='returned'&&s!=='rejected'){c='now';now=true}
+    return '<span class="stp '+c+'"><i></i>'+l+'</span>';
+  }).join('')+'</span>';
+}
+function itemHtml(x,who){
+  var r=x.r,s=statusOf(x.a);
+  return '<button class="item" data-act="open" data-uid="'+esc(x.uid)+'" data-id="'+esc(r.id)+'">'
+   +'<span class="i-top"><b>'+esc(who?r.name:TYPES[r.type].title)+'</b><span class="chip '+ST_CLS[s]+'">'+ST_LABEL[s]+'</span></span>'
+   +'<span class="i-sub">'+(who?TYPES[r.type].label+' · ':'')+thShort(r.start)+' – '+thShort(r.end)+' · '+r.days+' วัน</span>'
+   +steps(x.a)+'</button>';
+}
+function needEditor(){
+  return S.canEdit?'':'<div class="notice">บัญชีนี้ไม่มีสิทธิ์ดูหรือลงนามใบลาของผู้อื่น</div>';
+}
+
+/* ---------- views ---------- */
+function curFY(){return fyOf(today())}
+function viewMine(){
+  var mine=rows().filter(function(x){return x.uid===S.uid}).sort(function(a,b){return String(b.r.createdAt).localeCompare(String(a.r.createdAt))});
+  var fy=curFY();var used={};TYPE_KEYS.forEach(function(k){used[k]={n:0,d:0}});
+  mine.forEach(function(x){if(statusOf(x.a)==='approved'&&fyOf(x.r.start)===fy&&used[x.r.type]){used[x.r.type].n++;used[x.r.type].d+=x.r.days||0}});
+  return '<div class="sh section"><h2>ใบลาของฉัน</h2><button class="btn primary" data-act="new"'+(S.canWrite===false?' disabled':'')+'>ยื่นใบลาใหม่</button></div>'
+   +(S.canWrite===false?'<div class="notice">บัญชีนี้เป็นผู้ชมอย่างเดียว ยื่นใบลาไม่ได้ ให้ผู้ดูแลระบบปรับสิทธิ์เป็นผู้ร่วมใช้งาน (Contributor)</div>':'')
+   +'<div class="quota" aria-label="ลาที่อนุญาตแล้วในปีงบประมาณ '+(fy+543)+'">'
+   +TYPE_KEYS.map(function(k){return '<div class="q"><div class="l">ลา'+TYPES[k].label+' ปีงบฯ '+(fy+543)+'</div><div class="v">'+used[k].d+' วัน <span class="hint">('+used[k].n+' ครั้ง)</span></div></div>'}).join('')
+   +'</div>'
+   +(mine.length?'<div class="list">'+mine.map(function(x){return itemHtml(x,false)}).join('')+'</div>'
+     :'<div class="empty">ยังไม่มีใบลา กด “ยื่นใบลาใหม่” เพื่อเริ่ม</div>');
+}
+function queueRows(stage){
+  var want={hr:'wait_hr',head:'wait_head',dep:'wait_dep',dir:'wait_dir'}[stage];
+  var all=rows();
+  var wait=all.filter(function(x){return statusOf(x.a)===want}).sort(function(a,b){return String(a.r.createdAt).localeCompare(String(b.r.createdAt))});
+  var done=all.filter(function(x){return x.a[stage]}).sort(function(a,b){return String(b.a[stage].at).localeCompare(String(a.a[stage].at))}).slice(0,30);
+  return {wait:wait,done:done};
+}
+function viewQueue(stage){
+  var q=queueRows(stage);var title={hr:'ตรวจสอบสถิติการลา',head:'ความเห็นหัวหน้างานหน่วยบริการ',dep:'ความเห็นรองผู้อำนวยการ',dir:'พิจารณาอนุญาต'}[stage];
+  return needEditor()+'<div class="section"><h2>'+title+' ('+q.wait.length+')</h2><div style="height:10px"></div>'
+   +(q.wait.length?'<div class="list">'+q.wait.map(function(x){return itemHtml(x,true)}).join('')+'</div>':'<div class="empty">ไม่มีใบลาที่รอดำเนินการ</div>')+'</div>'
+   +(q.done.length?'<div class="section"><h3 style="margin-bottom:10px">ดำเนินการแล้วล่าสุด</h3><div class="list">'+q.done.map(function(x){return itemHtml(x,true)}).join('')+'</div></div>':'');
+}
+function fyList(){
+  var set={};set[curFY()]=1;rows().forEach(function(x){if(x.r.start)set[fyOf(x.r.start)]=1});
+  return Object.keys(set).map(Number).sort(function(a,b){return b-a});
+}
+function filtered(){
+  var f=S.f;
+  return rows().filter(function(x){
+    var r=x.r;
+    if(f.fy&&String(fyOf(r.start))!==f.fy)return false;
+    if(f.type&&r.type!==f.type)return false;
+    if(f.status&&statusOf(x.a)!==f.status)return false;
+    if(f.q&&String(r.name||'').toLowerCase().indexOf(f.q.toLowerCase())<0)return false;
+    return true;
+  }).sort(function(a,b){return String(b.r.start).localeCompare(String(a.r.start))});
+}
+function regTable(){
+  var list=filtered();
+  if(!list.length)return '<div class="empty">ไม่พบรายการตามเงื่อนไข</div>';
+  var body=list.map(function(x){
+    var s=statusOf(x.a),r=x.r;
+    return '<tr class="clk" data-act="open" data-uid="'+esc(x.uid)+'" data-id="'+esc(r.id)+'"><td>'+(fyOf(r.start)+543)+'</td><td>'+esc(r.name)+'</td><td>'+TYPES[r.type].label+'</td><td>'+thShort(r.start)+'</td><td>'+thShort(r.end)+'</td><td class="num">'+r.days+'</td><td><span class="chip '+ST_CLS[s]+'">'+ST_LABEL[s]+'</span></td></tr>';
+  }).join('');
+  /* per person summary of approved leave */
+  var by={};
+  list.forEach(function(x){
+    if(statusOf(x.a)!=='approved')return;
+    var k=x.uid;by[k]=by[k]||{name:x.r.name,sick:0,personal:0,maternity:0};by[k][x.r.type]+=x.r.days||0;
+  });
+  var sum=Object.keys(by).map(function(k){return by[k]}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'th')});
+  return '<div class="tbl-wrap"><table class="t"><thead><tr><th>ปีงบฯ</th><th>ชื่อ</th><th>ประเภท</th><th>ตั้งแต่</th><th>ถึง</th><th class="num">วัน</th><th>สถานะ</th></tr></thead><tbody>'+body+'</tbody></table></div>'
+   +'<h3 style="margin:18px 0 8px">สรุปวันลาที่อนุญาตแล้วรายบุคคล (ตามเงื่อนไขที่เลือก)</h3>'
+   +(sum.length?'<div class="tbl-wrap"><table class="t"><thead><tr><th>ชื่อ</th><th class="num">ป่วย</th><th class="num">กิจส่วนตัว</th><th class="num">คลอดบุตร</th><th class="num">รวม (วัน)</th></tr></thead><tbody>'
+      +sum.map(function(p){return '<tr><td>'+esc(p.name)+'</td><td class="num">'+p.sick+'</td><td class="num">'+p.personal+'</td><td class="num">'+p.maternity+'</td><td class="num">'+(p.sick+p.personal+p.maternity)+'</td></tr>'}).join('')
+      +'</tbody></table></div>':'<div class="empty">ยังไม่มีใบลาที่อนุญาตตามเงื่อนไขนี้</div>');
+}
+function viewHr(){
+  var f=S.f;
+  return viewQueue('hr')
+   +'<div class="section"><div class="sh"><h2>ทะเบียนการลา</h2>'+(S.dl?'<button class="btn sm" data-act="csv">ส่งออก CSV</button>':'')+'</div>'
+   +'<div class="filters"><select id="fl-fy" aria-label="ปีงบประมาณ"><option value="">ทุกปีงบประมาณ</option>'+fyList().map(function(y){return '<option value="'+y+'"'+(f.fy===String(y)?' selected':'')+'>ปีงบฯ '+(y+543)+'</option>'}).join('')+'</select>'
+   +'<select id="fl-type" aria-label="ประเภทการลา"><option value="">ทุกประเภท</option>'+TYPE_KEYS.map(function(k){return '<option value="'+k+'"'+(f.type===k?' selected':'')+'>'+TYPES[k].label+'</option>'}).join('')+'</select>'
+   +'<select id="fl-st" aria-label="สถานะ"><option value="">ทุกสถานะ</option>'+Object.keys(ST_LABEL).map(function(k){return '<option value="'+k+'"'+(f.status===k?' selected':'')+'>'+ST_LABEL[k]+'</option>'}).join('')+'</select>'
+   +'<input id="fl-q" type="search" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ" value="'+esc(f.q)+'"></div>'
+   +'<div id="regTable">'+regTable()+'</div></div>';
+}
+function viewAdmin(){
+  var staff=__staffList(S).sort(function(a,b){return String(a.p.name).localeCompare(String(b.p.name),'th')});
+  var hol=(S.cfg.holidays||[]).slice().sort(function(a,b){return a.d<b.d?-1:1});
+  var canCfg=S.isOwner;
+  return needEditor()
+   +'<div class="section"><h2>บุคลากรและบทบาท</h2><p class="muted small">ผู้ดูแลระบบกำหนดบทบาทให้บุคลากรแต่ละคนได้ที่นี่ บทบาทมีผลเต็มที่เมื่อผู้ใช้ออกจากระบบแล้วเข้าใหม่</p>'
+   +(staff.length?'<div class="list">'+staff.map(function(s){
+      var rl=(S.roles[s.id]||[]);
+      return '<div class="item" style="cursor:default"><span class="i-top"><b>'+esc(s.p.name)+'</b><span class="muted small">'+esc(s.p.position)+'</span></span>'
+       +'<span class="rolecell">'+['hr','head','dep','dir'].map(function(k){return '<label><input type="checkbox" data-act="role" data-uid="'+esc(s.id)+'" data-role="'+k+'"'+(rl.indexOf(k)>=0?' checked':'')+(S.isOwner?'':' disabled')+'>'+ROLE_LABEL[k]+'</label>'}).join('')+'</span></div>';
+     }).join('')+'</div>':'<div class="empty">ยังไม่มีบุคลากรลงทะเบียน</div>')+'</div>'
+   +(S.isOwner?__usersHtml():'')+'<div class="section"><h2>ข้อมูลหน่วยงานบนใบลา</h2><div class="form" style="max-width:640px">'
+   +'<label>ชื่อหน่วยงาน<input id="c-org" value="'+esc(org())+'"></label>'
+   +'<div class="row2"><label>ชื่อผู้อำนวยการ (พิมพ์ก่อนลงนาม)<input id="c-dir" value="'+esc(S.cfg.directorName||'')+'"></label><label>ชื่อรองผู้อำนวยการ (พิมพ์ก่อนลงนาม)<input id="c-dep" value="'+esc(S.cfg.deputyName||'')+'"></label></div>'
+   +'<label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="c-all"'+(S.cfg.ownerAll!==false?' checked':'')+(S.isOwner?'':' disabled')+' style="width:20px;height:20px;min-height:0;flex:none"><span>ผู้ดูแลระบบทำหน้าที่ได้ทุกบทบาท รวมถึงลงนามใบลาของตนเอง (โหมดทดสอบ ปิดได้เมื่อเริ่มใช้งานจริง)</span></label>'
+   +'<div class="actions"><button class="btn primary" data-act="savecfg"'+(canCfg?'':' disabled')+'>บันทึกข้อมูลหน่วยงาน</button></div></div></div>'
+   +'<div class="section"><h2>วันหยุด (ไม่นับเป็นวันทำการ)</h2><p class="muted small">ระบบนับวันลาโดยตัดเสาร์–อาทิตย์และวันที่ระบุไว้นี้ ตรวจสอบวันหยุดตามประกาศของทางราชการและเพิ่มวันหยุดทางพุทธศาสนาที่เปลี่ยนไปทุกปี</p>'
+   +'<div class="inl" style="margin-bottom:10px"><label class="lbl">วันที่<input id="h-d" type="date"></label><label class="lbl">ชื่อวันหยุด<input id="h-n"></label><button class="btn" data-act="addhol"'+(canCfg?'':' disabled')+'>เพิ่มวันหยุด</button></div>'
+   +(hol.length?'<div class="tbl-wrap"><table class="t"><thead><tr><th>วันที่</th><th>วันหยุด</th><th></th></tr></thead><tbody>'
+      +hol.map(function(h){return '<tr><td>'+esc(thLong(h.d))+'</td><td>'+esc(h.n)+'</td><td><button class="btn sm danger" data-act="delhol" data-d="'+esc(h.d)+'"'+(canCfg?'':' disabled')+'>ลบ</button></td></tr>'}).join('')
+      +'</tbody></table></div>':'<div class="empty">ยังไม่มีวันหยุดในระบบ</div>')+'</div>';
+}
+function viewProfile(){
+  var p=S.profile||{};
+  return '<div class="section" style="max-width:560px"><h2>'+(S.profile?'โปรไฟล์และลายเซ็น':'ลงทะเบียนใช้งานครั้งแรก')+'</h2>'
+   +(S.profile?'':'<p class="muted">กรอกชื่อ ตำแหน่ง และเซ็นชื่อด้วยนิ้วหรือเมาส์ ลายเซ็นนี้จะปรากฏบนใบลาที่คุณยื่นหรือลงนาม</p>')
+   +'<div class="form"><label>ชื่อ–สกุล (พร้อมคำนำหน้า)<input id="p-name" value="'+esc(p.name||S.meName||'')+'" autocomplete="name"></label>'
+   +'<label>ตำแหน่ง<input id="p-pos" value="'+esc(p.position||'')+'"></label>'
+   +'<div class="lbl">ลายเซ็น'
+   +(p.sig&&sigSvg(p.sig)?'<div class="sigbox" id="p-cur">'+sigSvg(p.sig)+'</div><button type="button" class="btn sm" data-act="resign" style="align-self:flex-start">เซ็นใหม่</button>':'')
+   +'<div id="p-padwrap"'+(p.sig&&sigSvg(p.sig)?' hidden':'')+'><canvas class="sigpad" id="p-pad" aria-label="พื้นที่เซ็นชื่อ"></canvas><button type="button" class="btn sm ghost" data-act="clearpad" style="margin-top:6px">ล้าง</button></div></div>'
+   +'<div class="actions"><button class="btn primary" data-act="saveprofile"'+(S.canWrite===false?' disabled':'')+'>บันทึก</button></div></div></div>';
+}
+
+/* ---------- nav / render ---------- */
+function tabsFor(){
+  var t=[['mine','ใบลาของฉัน',0]];
+  if(!S.profile)return [['profile','ลงทะเบียน',0]];
+  var q=function(s){return S.canEdit?queueRows(s).wait.length:0};
+  if(has('hr')||S.isOwner)t.push(['hr','เจ้าหน้าที่บุคคล',q('hr')]);
+  if(has('head'))t.push(['head','หัวหน้างาน',q('head')]);
+  if(has('dep'))t.push(['dep','รองผู้อำนวยการ',q('dep')]);
+  if(has('dir'))t.push(['dir','ผู้อำนวยการ',q('dir')]);
+  if(S.isOwner||has('hr'))t.push(['admin','ตั้งค่า',0]);
+  t.push(['profile','โปรไฟล์',0]);
+  return t;
+}
+var pending=false;
+function schedule(){if(pending)return;pending=true;requestAnimationFrame(function(){pending=false;render()})}
+function render(){
+  $('#orgname').textContent=org();
+  var who=$('#who');
+  if(S.uid&&S.profile){
+    who.innerHTML='<b>'+esc(S.profile.name)+'</b>'+(ownerAll()?'<span class="chip role">ผู้ดูแลระบบ · ทำได้ทุกบทบาท (โหมดทดสอบ)</span>':S.myRoles.map(function(r){return '<span class="chip role">'+ROLE_LABEL[r]+'</span>'}).join('')+(S.isOwner?'<span class="chip role">ผู้ดูแลระบบ</span>':''));
+  }else who.innerHTML='';
+  var view=$('#view');
+  if(S.err){view.innerHTML='<div class="notice">เชื่อมต่อข้อมูลไม่ได้ ('+esc(S.err)+') ลองเปิดหน้านี้ใหม่</div>';$('#nav').innerHTML='';return}
+  if(!S.db){view.innerHTML='<div class="empty">กำลังเชื่อมต่อ…</div>';$('#nav').innerHTML='';return}
+  var ready=S.ready.cfg&&S.ready.prof&&S.ready.leaves&&S.ready.appr&&S.ready.roles;
+  if(!ready){view.innerHTML='<div class="empty">'+(S.slow?'เชื่อมต่อช้า กำลังรอข้อมูล…':'กำลังโหลดข้อมูล…')+'</div>';return}
+  if(S.goMine&&S.profile){S.tab='mine';S.goMine=false;S.rendered=false}
+  var tabs=tabsFor();
+  if(!tabs.some(function(t){return t[0]===S.tab}))S.tab=tabs[0][0];
+  $('#nav').innerHTML=tabs.map(function(t){return '<button class="tab" data-act="tab" data-tab="'+t[0]+'"'+(S.tab===t[0]?' aria-current="page"':'')+'>'+t[1]+(t[2]?'<span class="n">'+t[2]+'</span>':'')+'</button>'}).join('');
+  if(S.tab==='profile'){
+    if(!$('#p-name')||!S.rendered)view.innerHTML=viewProfile(),initPad();
+    S.rendered=true;return;
+  }
+  S.rendered=false;
+  view.innerHTML=S.tab==='mine'?viewMine():S.tab==='hr'?viewHr():S.tab==='head'?viewQueue('head'):S.tab==='dep'?viewQueue('dep'):S.tab==='dir'?viewQueue('dir'):S.tab==='admin'?viewAdmin():'';
+}
+
+/* ---------- panes ---------- */
+function showPane(html){var p=$('#pane');p.innerHTML=html;p.hidden=false;$('#main').classList.add('has-pane');p.scrollIntoView({block:'start'})}
+function closePane(){var p=$('#pane');p.hidden=true;p.innerHTML='';$('#main').classList.remove('has-pane');S.pane=null}
+
+function openComposer(pre){
+  if(!S.profile||!S.profile.sig){toast('ต้องบันทึกลายเซ็นในโปรไฟล์ก่อน');S.tab='profile';render();return}
+  pre=pre||{};
+  S.pane='new';
+  showPane('<div class="pane-head"><h2>ยื่นใบลาใหม่</h2><button class="btn sm ghost" data-act="closepane">ปิด</button></div>'
+   +'<form id="cf" class="form" autocomplete="off">'
+   +'<fieldset class="seg"><legend>ประเภทการลา</legend>'+TYPE_KEYS.map(function(k){return '<label><input type="radio" name="f-type" value="'+k+'"'+((pre.type||'sick')===k?' checked':'')+'><span>'+TYPES[k].label+'</span></label>'}).join('')+'</fieldset>'
+   +'<label>เนื่องจาก<textarea id="f-reason" rows="2" required>'+esc(pre.reason||'')+'</textarea></label>'
+   +'<div class="row2"><label>ตั้งแต่วันที่<input type="date" id="f-start" required value="'+esc(pre.start||today())+'"></label><label>ถึงวันที่<input type="date" id="f-end" required value="'+esc(pre.end||pre.start||today())+'"></label></div>'
+   +'<div class="row2"><label>จำนวนวันทำการ<input type="number" id="f-days" min="0.5" step="0.5" required><span class="hint" id="f-hint">นับไม่รวมเสาร์–อาทิตย์และวันหยุดที่ตั้งไว้ แก้ไขเองได้</span></label><label>วันที่เขียนใบลา<input type="date" id="f-date" value="'+today()+'"></label></div>'
+   +'<label>ระหว่างลาติดต่อได้ที่<input id="f-contact" value="'+esc(pre.contact||'')+'"></label>'
+   +'<div class="row2"><label>หมายเลขโทรศัพท์<input id="f-phone" inputmode="tel" value="'+esc(pre.phone||'')+'"></label><label>มอบหมายให้ปฏิบัติหน้าที่แทน<input id="f-sub" value="'+esc(pre.substitute||'')+'"></label></div>'
+   +'<label>ตำแหน่งผู้ปฏิบัติหน้าที่แทน<input id="f-subpos" value="'+esc(pre.substitutePos||'')+'"></label>'
+   +'<div class="lbl">ลายเซ็นผู้ปฏิบัติหน้าที่แทน <span class="hint">ให้ผู้ปฏิบัติหน้าที่แทนเซ็นในกรอบนี้ หรือเว้นไว้เพื่อเซ็นบนกระดาษ</span><canvas class="sigpad" id="f-pad" aria-label="พื้นที่เซ็นชื่อผู้ปฏิบัติหน้าที่แทน"></canvas><button type="button" class="btn sm ghost" data-act="clearsub" style="align-self:flex-start">ล้าง</button></div>'
+   +'<div id="f-warn"></div>'
+   +'<div class="actions"><button class="btn primary" type="submit" id="f-submit">ลงนามและยื่นใบลา</button><button class="btn" type="button" data-act="closepane">ยกเลิก</button></div>'
+   +'<p class="hint">ลายเซ็นของคุณจะถูกใส่บนใบลาอัตโนมัติจากโปรไฟล์</p></form>'
+   +'<h3 style="margin-top:8px">ตัวอย่างใบลา</h3><div class="papers" id="f-prev"></div>');
+  var touched=false,subSig=null;
+  makePad($('#f-pad'),function(s){subSig=s;update()});
+  function readForm(){
+    var g=function(i){return $('#'+i).value.trim()};
+    return {id:'draft',type:($('input[name=f-type]:checked')||{}).value||'sick',reason:g('f-reason'),date:$('#f-date').value||today(),start:$('#f-start').value,end:$('#f-end').value,days:parseFloat($('#f-days').value)||0,
+      contact:g('f-contact'),phone:g('f-phone'),substitute:g('f-sub'),substitutePos:g('f-subpos'),name:S.profile.name,position:S.profile.position,sig:S.profile.sig,subSig:subSig};
+  }
+  function auto(){
+    if(!touched){$('#f-days').value=workdays($('#f-start').value,$('#f-end').value,holidays())||''}
+  }
+  function update(){
+    var r=readForm();
+    $('#f-prev').innerHTML=r.start?paperHtml(r,{},statsFor(S.uid,r),S.cfg):'';
+    var warn='';
+    if(r.start&&r.end&&r.end<r.start)warn='วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มลา';
+    else{
+      var ov=S.myReqs.filter(function(q){var s=statusOf(S.myAppr[q.id]);return s!=='rejected'&&s!=='returned'&&q.start<=r.end&&q.end>=r.start});
+      if(ov.length)warn='ช่วงวันที่นี้ซ้อนกับใบลาเดิมของคุณ ('+thShort(ov[0].start)+' – '+thShort(ov[0].end)+')';
+    }
+    $('#f-warn').innerHTML=warn?'<div class="notice">'+esc(warn)+'</div>':'';
+  }
+  var cf=$('#cf');
+  cf.addEventListener('input',function(e){if(e.target.id==='f-days')touched=true;if(e.target.id==='f-start'||e.target.id==='f-end'){var s=$('#f-start').value,en=$('#f-end').value;if(s&&(!en||en<s)&&e.target.id==='f-start')$('#f-end').value=s;auto()}update()});
+  cf.addEventListener('change',function(){auto();update()});
+  cf.addEventListener('submit',async function(e){
+    e.preventDefault();if(S.busy)return;
+    var r=readForm();
+    if(!r.reason||!r.start||!r.end||r.end<r.start||!(r.days>0)){toast('กรอกเหตุผล วันที่ และจำนวนวันให้ครบถูกต้อง');return}
+    if(!r.subSig)delete r.subSig;
+    r.id='L'+Date.now().toString(36);r.createdAt=new Date().toISOString();
+    S.busy=true;$('#f-submit').disabled=true;
+    try{
+      await S.db.doc('leaves/'+S.uid).set({requests:S.myReqs.concat([r])});
+      toast('ยื่นใบลาแล้ว รอเจ้าหน้าที่บุคคลตรวจสอบ');closePane();S.tab='mine';
+    }catch(err){var m=errMsg(err);if(m)toast(m);$('#f-submit').disabled=false}
+    S.busy=false;schedule();
+  });
+  auto();update();
+}
+
+function timeline(a){
+  function li(cls,title,rec,extra){return '<li><span class="dot '+cls+'"></span><div><b>'+title+'</b>'+(rec?' · '+esc(rec.name)+' · '+esc(thShort(rec.at.slice(0,10))):'')+(extra?'<div class="note">'+extra+'</div>':'')+'</div></li>'}
+  var s=statusOf(a);var h='';
+  h+=li('ok','ยื่นใบลา',null,'');
+  h+=a.hr?li(a.hr.decision==='ok'?'ok':'bad',a.hr.decision==='ok'?'เจ้าหน้าที่บุคคลตรวจสอบแล้ว':'เจ้าหน้าที่บุคคลส่งกลับให้แก้ไข',a.hr,a.hr.note?esc(a.hr.note):''):li(s==='wait_hr'?'now':'','รอเจ้าหน้าที่บุคคลตรวจสอบ',null,'');
+  if(s!=='returned'){
+    if(a.head||!a.dep)h+=a.head?li('ok','หัวหน้างานให้ความเห็นแล้ว',a.head,a.head.note?esc(a.head.note):''):li(s==='wait_head'?'now':'','รอความเห็นหัวหน้างาน',null,'');
+    h+=a.dep?li('ok',a.dep.decision==='agree'?'รองผู้อำนวยการ เห็นควรอนุญาต':'รองผู้อำนวยการ ไม่เห็นควรอนุญาต',a.dep,a.dep.note?esc(a.dep.note):''):li(s==='wait_dep'?'now':'','รอรองผู้อำนวยการพิจารณา',null,'');
+    h+=a.dir?li(a.dir.decision==='approve'?'ok':'bad',a.dir.decision==='approve'?'ผู้อำนวยการอนุญาต':'ผู้อำนวยการไม่อนุญาต',a.dir,a.dir.note?esc(a.dir.note):''):li(s==='wait_dir'?'now':'','รอผู้อำนวยการพิจารณา',null,'');
+  }
+  return '<ul class="tl">'+h+'</ul>';
+}
+function actionHtml(x,s){
+  var stage=s==='wait_hr'?'hr':s==='wait_head'?'head':s==='wait_dep'?'dep':s==='wait_dir'?'dir':'';
+  if(!stage||!has(stage))return '';
+  if(!S.canEdit)return '<div class="act">'+needEditor()+'</div>';
+  if(x.uid===S.uid&&!ownerAll())return '<div class="act"><div class="notice info">ไม่สามารถลงนามใบลาของตนเองได้</div></div>';
+  var hasSaved=!!(S.profile&&S.profile.sig);
+  var defName=stage==='dep'?(S.cfg.deputyName||''):stage==='dir'?(S.cfg.directorName||''):'';
+  defName=defName||(S.profile&&S.profile.name)||'';
+  var opts={hr:[['ok','ข้อมูลและสถิติถูกต้อง ส่งต่อ'],['return','ส่งกลับให้ผู้ยื่นแก้ไข']],head:null,dep:[['agree','เห็นควรอนุญาต'],['disagree','ไม่เห็นควรอนุญาต']],dir:[['approve','อนุญาต'],['reject','ไม่อนุญาต']]}[stage];
+  var ttl={hr:'ผลการตรวจสอบ',head:'ความเห็นของหัวหน้างานหน่วยบริการ',dep:'ความเห็นรองผู้อำนวยการ',dir:'คำสั่ง'}[stage];
+  return '<div class="act"><h3 style="margin-bottom:10px">'+ttl+'</h3><div class="form">'
+   +(opts?'<fieldset class="seg"><legend class="hint">เลือกหนึ่งข้อ</legend>'+opts.map(function(o,i){return '<label><input type="radio" name="dec" value="'+o[0]+'"'+(i===0?' checked':'')+'><span>'+o[1]+'</span></label>'}).join('')+'</fieldset>':'')
+   +'<label>'+(stage==='head'?'ความเห็น <span class="hint">(จำเป็น)</span>':'หมายเหตุ'+(stage==='hr'?' <span class="hint">(จำเป็นเมื่อส่งกลับ)</span>':' <span class="hint">(ถ้ามี)</span>'))+'<textarea id="a-note" rows="2"></textarea></label>'
+   +'<label>ชื่อผู้ลงนาม <span class="hint">(พิมพ์หรือแก้ไขได้)</span><input id="a-name" value="'+esc(defName)+'"></label>'
+   +((stage==='hr'||stage==='head')?'<label>ตำแหน่ง<input id="a-pos" value="'+esc((S.profile&&S.profile.position)||'')+'"></label>':'')
+   +'<div class="lbl">ลายเซ็น <span class="hint">'+(hasSaved?'เซ็นในกรอบนี้ได้เลย ถ้าไม่เซ็น ระบบใช้ลายเซ็นที่บันทึกไว้ในโปรไฟล์':'เซ็นในกรอบนี้ด้วยนิ้วหรือเมาส์')+'</span><canvas class="sigpad" id="a-pad" aria-label="พื้นที่เซ็นชื่อ"></canvas><button type="button" class="btn sm ghost" data-act="clearstage" style="align-self:flex-start">ล้าง</button></div>'
+   +'<div class="actions"><button class="btn primary" data-act="stage" data-stage="'+stage+'" data-uid="'+esc(x.uid)+'" data-id="'+esc(x.r.id)+'">ลงนามและบันทึก</button></div></div></div>';
+}
+function openDetail(uid,id){
+  var x=rows().filter(function(y){return y.uid===uid&&y.r.id===id})[0];
+  if(!x){toast('ไม่พบใบลานี้');return}
+  var s=statusOf(x.a),r=x.r;
+  S.pane='detail';
+  showPane('<div class="pane-head"><div style="min-width:0"><h2>'+esc(TYPES[r.type].title)+' · '+esc(r.name)+'</h2><span class="chip '+ST_CLS[s]+'">'+ST_LABEL[s]+'</span></div><button class="btn sm ghost" data-act="closepane">ปิด</button></div>'
+   +timeline(x.a)
+   +'<div class="actions">'+(S.dl?'<button class="btn sm" data-act="dlpaper" data-uid="'+esc(uid)+'" data-id="'+esc(id)+'">ดาวน์โหลดใบลา (เปิดแล้วสั่งพิมพ์ได้)</button>':'')
+   +((uid===S.uid&&(s==='returned'||s==='rejected'))?'<button class="btn sm" data-act="reuse" data-id="'+esc(id)+'">ยื่นใหม่จากใบนี้</button>':'')+'</div>'
+   +'<div class="papers">'+paperHtml(r,x.a,statsFor(uid,r),S.cfg)+'</div>'
+   +actionHtml(x,s));
+  var ap=$('#a-pad');if(ap){stageSig=null;makePad(ap,function(g){stageSig=g})}
+}
+
+/* ---------- writes ---------- */
+async function saveStage(uid,id,stage,btn){
+  if(S.busy)return;
+  var dec=($('input[name=dec]:checked')||{}).value||(stage==='head'?'opine':'');var note=($('#a-note')||{value:''}).value.trim();
+  if(stage==='hr'&&dec==='return'&&!note){toast('ระบุเหตุผลที่ส่งกลับ');return}
+  if(stage==='head'&&!note){toast('ระบุความเห็นของหัวหน้างาน');return}
+  var nm=($('#a-name')||{value:''}).value.trim(),ps=($('#a-pos')||{value:''}).value.trim();
+  var sg=stageSig||(S.profile&&S.profile.sig)||null;
+  if(!nm){toast('พิมพ์ชื่อผู้ลงนาม');return}
+  if(!sg){toast('เซ็นชื่อในกรอบก่อนบันทึก');return}
+  S.busy=true;btn.disabled=true;
+  try{
+    var ref=S.db.doc('approvals/'+uid);var snap=await ref.get();
+    var cur=((snap.exists?snap.data():{})[id])||{};
+    var prevOk=stage==='hr'?true:stage==='head'?(cur.hr&&cur.hr.decision==='ok'):stage==='dep'?!!cur.head:!!cur.dep;
+    if(cur[stage]||!prevOk||(cur.hr&&cur.hr.decision==='return')){toast('ใบลานี้ถูกดำเนินการไปแล้วหรือยังไม่ถึงขั้นตอนของคุณ');closePane();S.busy=false;schedule();return}
+    var rec={decision:dec,note:note,by:S.uid,name:nm,position:ps||(S.profile&&S.profile.position)||'',sig:sg,at:new Date().toISOString()};
+    var body={};body[id]={};body[id][stage]=rec;
+    if(snap.exists)await ref.update(body);else await ref.set(body);
+    toast('บันทึกแล้ว');closePane();
+  }catch(err){var m=errMsg(err);if(m)toast(m);btn.disabled=false}
+  S.busy=false;schedule();
+}
+async function saveCfgField(patch){
+  var cfg=Object.assign({},S.cfg,patch);
+  try{await S.db.doc('config/main').set(JSON.parse(JSON.stringify(cfg)));toast('บันทึกแล้ว')}catch(err){var m=errMsg(err);if(m)toast(m)}
+}
+async function saveRole(uid,role,on){
+  var cur=(S.roles[uid]||[]).filter(function(r){return r!==role});if(on)cur.push(role);
+  try{
+    if(cur.length)await S.db.doc('roles/'+uid).set({list:cur});else await S.db.doc('roles/'+uid).delete();
+  }catch(err){var m=errMsg(err);if(m)toast(m)}
+}
+async function saveProfile(){
+  if(S.busy)return;
+  var name=$('#p-name').value.trim(),pos=$('#p-pos').value.trim();
+  var sig=padSig||(S.profile&&S.profile.sig)||null;
+  if(!name||!pos){toast('กรอกชื่อและตำแหน่ง');return}
+  if(!sig){toast('เซ็นชื่อในกรอบก่อนบันทึก');return}
+  S.busy=true;
+  try{
+    await S.db.doc('staff/'+S.uid).set({name:name,position:pos,sig:sig,updatedAt:new Date().toISOString()});
+    toast('บันทึกโปรไฟล์แล้ว');S.goMine=true;padSig=null;
+  }catch(err){var m=errMsg(err);if(m)toast(m)}
+  S.busy=false;schedule();
+}
+async function save(fname,data){
+  try{await S.dl.save({filename:fname,data:data})}catch(err){var m=errMsg(err);if(err&&err.code==='host_unavailable')m='อุปกรณ์นี้บันทึกไฟล์ไม่ได้ ลองเปิดบนคอมพิวเตอร์';if(m)toast(m)}
+}
+function csvDownload(){
+  var list=filtered();
+  function q(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}
+  var head=['ปีงบประมาณ','ชื่อ','ตำแหน่ง','ประเภท','ตั้งแต่','ถึง','จำนวนวันทำการ','สถานะ','เหตุผล','ผู้ตรวจสอบ','ความเห็นหัวหน้างาน','ความเห็นรองผู้อำนวยการ','ผู้อนุญาต'];
+  var lines=[head.map(q).join(',')];
+  list.forEach(function(x){
+    var r=x.r,a=x.a;
+    lines.push([fyOf(r.start)+543,r.name,r.position,TYPES[r.type].label,r.start,r.end,r.days,ST_LABEL[statusOf(a)],r.reason,a.hr?a.hr.name:'',a.head?a.head.name+' ('+a.head.note+')':'',a.dep?a.dep.name+' ('+(a.dep.decision==='agree'?'เห็นควร':'ไม่เห็นควร')+')':'',a.dir?a.dir.name+' ('+(a.dir.decision==='approve'?'อนุญาต':'ไม่อนุญาต')+')':''].map(q).join(','));
+  });
+  save('leave-register.csv','﻿'+lines.join('\r\n'));
+}
+
+/* ---------- signature pad ---------- */
+var padSig=null,stageSig=null;
+function initPad(){var cv=$('#p-pad');if(!cv)return;padSig=null;makePad(cv,function(s){padSig=s})}
+function makePad(cv,onChange){
+  var ctx=cv.getContext('2d');cv.width=720;cv.height=240;
+  var strokes=[],cur=null;
+  function pt(e){var r=cv.getBoundingClientRect();return [Math.round((e.clientX-r.left)/r.width*3600)/10,Math.round((e.clientY-r.top)/r.height*1200)/10]}
+  function paint(){
+    ctx.clearRect(0,0,720,240);ctx.lineWidth=5;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#12236b';
+    strokes.forEach(function(s){ctx.beginPath();s.forEach(function(p,i){i?ctx.lineTo(p[0]*2,p[1]*2):ctx.moveTo(p[0]*2,p[1]*2)});if(s.length===1)ctx.lineTo(s[0][0]*2+.1,s[0][1]*2);ctx.stroke()});
+  }
+  function build(){
+    var d=[];
+    strokes.forEach(function(s){
+      if(!s.length)return;
+      d.push('M'+s[0][0]+' '+s[0][1]);
+      if(s.length===1)d.push('L'+(s[0][0]+0.1)+' '+s[0][1]);
+      for(var i=1;i<s.length;i++)d.push('L'+s[i][0]+' '+s[i][1]);
+    });
+    var str=d.join(' ');
+    var ok=str&&str.length<8000;
+    onChange(ok?{d:str}:null);
+    if(str&&!ok)toast('ลายเซ็นยาวเกินไป ลองเซ็นให้สั้นลง');
+  }
+  cv.addEventListener('pointerdown',function(e){e.preventDefault();cv.setPointerCapture(e.pointerId);cur=[pt(e)];strokes.push(cur);paint()});
+  cv.addEventListener('pointermove',function(e){
+    if(!cur)return;var p=pt(e),l=cur[cur.length-1];
+    if(Math.abs(p[0]-l[0])+Math.abs(p[1]-l[1])<2.5)return;
+    cur.push(p);paint();
+  });
+  function end(){if(!cur)return;cur=null;build()}
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+  cv.clearPad=function(){strokes=[];cur=null;paint();onChange(null)};
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',function(e){
+  var el=e.target.closest('[data-act]');if(!el)return;
+  var a=el.getAttribute('data-act');
+  if(a==='tab'){S.tab=el.getAttribute('data-tab');S.rendered=false;closePane();render();return}
+  if(a==='open'){openDetail(el.getAttribute('data-uid'),el.getAttribute('data-id'));return}
+  if(a==='new'){openComposer();return}
+  if(a==='closepane'){closePane();return}
+  if(a==='stage'){saveStage(el.getAttribute('data-uid'),el.getAttribute('data-id'),el.getAttribute('data-stage'),el);return}
+  if(a==='dlpaper'){
+    var x=rows().filter(function(y){return y.uid===el.getAttribute('data-uid')&&y.r.id===el.getAttribute('data-id')})[0];
+    if(x)save('leave-'+x.r.start+'-'+x.r.id+'.html',paperDoc(x.r,x.a,statsFor(x.uid,x.r)));return}
+  if(a==='csv'){csvDownload();return}
+  if(a==='reuse'){var r=S.myReqs.filter(function(q){return q.id===el.getAttribute('data-id')})[0];if(r){closePane();openComposer(r)}return}
+  if(a==='resign'){$('#p-padwrap').hidden=false;el.hidden=true;return}
+  if(a==='clearpad'){var cv=$('#p-pad');if(cv&&cv.clearPad)cv.clearPad();return}
+  if(a==='saveprofile'){saveProfile();return}
+  if(a==='savecfg'){saveCfgField({orgName:$('#c-org').value.trim()||DEFAULT_ORG,directorName:$('#c-dir').value.trim(),deputyName:$('#c-dep').value.trim(),ownerAll:$('#c-all').checked});return}
+  if(a==='clearsub'){var c2=$('#f-pad');if(c2&&c2.clearPad)c2.clearPad();return}
+  if(a==='clearstage'){var c3=$('#a-pad');if(c3&&c3.clearPad)c3.clearPad();return}
+  if(a==='addhol'){
+    var d=$('#h-d').value,n=$('#h-n').value.trim();if(!d||!n){toast('ระบุวันที่และชื่อวันหยุด');return}
+    var list=(S.cfg.holidays||[]).filter(function(h){return h.d!==d}).concat([{d:d,n:n}]);
+    saveCfgField({holidays:list});return}
+  if(a==='delhol'){var dd=el.getAttribute('data-d');saveCfgField({holidays:(S.cfg.holidays||[]).filter(function(h){return h.d!==dd})});return}
+});
+document.addEventListener('change',function(e){
+  var el=e.target;
+  if(el.matches&&el.matches('[data-act="role"]')){saveRole(el.getAttribute('data-uid'),el.getAttribute('data-role'),el.checked);return}
+  if(el.id==='fl-fy'){S.f.fy=el.value;$('#regTable').innerHTML=regTable()}
+  if(el.id==='fl-type'){S.f.type=el.value;$('#regTable').innerHTML=regTable()}
+  if(el.id==='fl-st'){S.f.status=el.value;$('#regTable').innerHTML=regTable()}
+});
+document.addEventListener('input',function(e){if(e.target.id==='fl-q'){S.f.q=e.target.value;$('#regTable').innerHTML=regTable()}});
+
+/* ---------- boot ---------- */
+render();
+function sub(ref,fn){
+  var t=setTimeout(function(){S.slow=true;schedule()},10000);
+  ref.onSnapshot(function(s){clearTimeout(t);S.slow=false;fn(s);schedule()},function(er){clearTimeout(t);S.err=(er&&er.code)||'error';schedule()});
+}
+(async function(){
+  try{
+    var db=await window.claude.use('db');var user=await window.claude.use('user');
+    S.dl=await window.claude.use('downloads');
+    if(!db||!user){schedule();return}
+    S.user=user;S.uid=await user.id();
+    if(!S.uid){schedule();return}
+    S.db=db;
+    var me=await user.me();S.meName=me.name||'';
+    S.isOwner=await user.isOwner();S.canEdit=await user.canEdit();S.canWrite=await user.can('data.write');
+    var uid=S.uid;
+    sub(db.doc('config/main'),function(s){S.cfg=s.exists?s.data():{};S.ready.cfg=1});
+    sub(db.doc('staff/'+uid),function(s){S.profile=s.exists?s.data():null;S.ready.prof=1});
+    sub(db.doc('leaves/'+uid),function(s){S.myReqs=(s.exists&&s.data().requests)||[];S.ready.leaves=1});
+    sub(db.doc('approvals/'+uid),function(s){S.myAppr=s.exists?s.data():{};S.ready.appr=1});
+    sub(db.collection('roles'),function(q){S.roles={};q.docs.forEach(function(d){S.roles[d.id]=d.data().list||[]});S.myRoles=S.roles[uid]||[];S.ready.roles=1});
+    if(S.canEdit){
+      if(S.isOwner)sub(db.collection('users'),function(q){window.__users=q.docs.map(function(d){var x=d.data();x.id=d.id;return x})});sub(db.collection('staff'),function(q){S.staff={};q.docs.forEach(function(d){S.staff[d.id]=d.data()})});
+      sub(db.collection('leaves'),function(q){S.leaves={};q.docs.forEach(function(d){S.leaves[d.id]=d.data()})});
+      sub(db.collection('approvals'),function(q){S.appr={};q.docs.forEach(function(d){S.appr[d.id]=d.data()})});
+    }
+  }catch(err){S.err=(err&&err.code)||'error';schedule()}
+})();
+})();
+</script>
+
+</body></html>

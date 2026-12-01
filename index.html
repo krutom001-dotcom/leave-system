@@ -615,18 +615,18 @@ function regTable(){
   var by={};
   list.forEach(function(x){
     if(statusOf(x.a)!=='approved')return;
-    var k=x.uid;by[k]=by[k]||{name:x.r.name,sick:0,personal:0,maternity:0};by[k][x.r.type]+=x.r.days||0;
+    var k=x.uid;by[k]=by[k]||{name:x.r.name,sick:0,personal:0,maternity:0,vacation:0};by[k][x.r.type]+=x.r.days||0;
   });
   var sum=Object.keys(by).map(function(k){return by[k]}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'th')});
   return '<div class="tbl-wrap"><table class="t"><thead><tr><th>ปีงบฯ</th><th>ชื่อ</th><th>ประเภท</th><th>ตั้งแต่</th><th>ถึง</th><th class="num">วัน</th><th>สถานะ</th></tr></thead><tbody>'+body+'</tbody></table></div>'
    +'<h3 style="margin:18px 0 8px">สรุปวันลาที่อนุญาตแล้วรายบุคคล (ตามเงื่อนไขที่เลือก)</h3>'
-   +(sum.length?'<div class="tbl-wrap"><table class="t"><thead><tr><th>ชื่อ</th><th class="num">ป่วย</th><th class="num">กิจส่วนตัว</th><th class="num">คลอดบุตร</th><th class="num">รวม (วัน)</th></tr></thead><tbody>'
-      +sum.map(function(p){return '<tr><td>'+esc(p.name)+'</td><td class="num">'+p.sick+'</td><td class="num">'+p.personal+'</td><td class="num">'+p.maternity+'</td><td class="num">'+(p.sick+p.personal+p.maternity)+'</td></tr>'}).join('')
+   +(sum.length?'<div class="tbl-wrap"><table class="t"><thead><tr><th>ชื่อ</th><th class="num">ป่วย</th><th class="num">กิจส่วนตัว</th><th class="num">คลอดบุตร</th><th class="num">พักผ่อน</th><th class="num">รวม (วัน)</th></tr></thead><tbody>'
+      +sum.map(function(p){return '<tr><td>'+esc(p.name)+'</td><td class="num">'+p.sick+'</td><td class="num">'+p.personal+'</td><td class="num">'+p.maternity+'</td><td class="num">'+p.vacation+'</td><td class="num">'+(p.sick+p.personal+p.maternity+p.vacation)+'</td></tr>'}).join('')
       +'</tbody></table></div>':'<div class="empty">ยังไม่มีใบลาที่อนุญาตตามเงื่อนไขนี้</div>');
 }
 function viewHr(){
   var f=S.f;
-  return viewQueue('hr')
+  return viewQueue('hr')+reportBox()
    +'<div class="section"><div class="sh"><h2>ทะเบียนการลา</h2>'+(S.dl?'<button class="btn sm" data-act="csv">ส่งออก CSV</button>':'')+'</div>'
    +'<div class="filters"><select id="fl-fy" aria-label="ปีงบประมาณ"><option value="">ทุกปีงบประมาณ</option>'+fyList().map(function(y){return '<option value="'+y+'"'+(f.fy===String(y)?' selected':'')+'>ปีงบฯ '+(y+543)+'</option>'}).join('')+'</select>'
    +'<select id="fl-type" aria-label="ประเภทการลา"><option value="">ทุกประเภท</option>'+TYPE_KEYS.map(function(k){return '<option value="'+k+'"'+(f.type===k?' selected':'')+'>'+TYPES[k].label+'</option>'}).join('')+'</select>'
@@ -817,6 +817,82 @@ function openDetail(uid,id){
   var ap=$('#a-pad');if(ap){stageSig=null;makePad(ap,function(g){stageSig=g})}
 }
 
+/* ---------- รายงานผู้ลา (Excel) ---------- */
+function rpState(){return S.rp||(S.rp={mode:'day',day:today(),month:today().slice(0,7),st:'approved'})}
+function rpRange(){
+  var p=rpState();
+  if(p.mode==='day')return /^\d{4}-\d{2}-\d{2}$/.test(p.day)?[p.day,p.day]:null;
+  if(!/^\d{4}-\d{2}$/.test(p.month))return null;
+  var last=new Date(+p.month.slice(0,4),+p.month.slice(5,7),0).getDate();
+  return [p.month+'-01',p.month+'-'+pad(last)];
+}
+function rpList(){
+  var p=rpState(),rg=rpRange();if(!rg)return [];
+  return rows().filter(function(x){
+    var st=statusOf(x.a),ok=p.st==='approved'?st==='approved':(st==='approved'||st.indexOf('wait')===0);
+    return ok&&x.r.start<=rg[1]&&x.r.end>=rg[0];
+  }).sort(function(a,b){return String(a.r.name).localeCompare(String(b.r.name),'th')||String(a.r.start).localeCompare(String(b.r.start))});
+}
+function rpDays(r,rg){
+  if(r.start>=rg[0]&&r.end<=rg[1])return r.days||0;
+  return workdays(r.start>rg[0]?r.start:rg[0],r.end<rg[1]?r.end:rg[1],holidays());
+}
+function reportInner(){
+  var p=rpState(),l=rpList(),who={};l.forEach(function(x){who[x.uid]=1});
+  var off=false;if(p.mode==='day'&&/^\d{4}-\d{2}-\d{2}$/.test(p.day)){var wd=parse(p.day).getDay();off=wd===0||wd===6||holidays().indexOf(p.day)>=0}
+  return '<div class="filters"><select id="rp-mode" aria-label="รูปแบบ"><option value="day"'+(p.mode==='day'?' selected':'')+'>รายวัน</option><option value="month"'+(p.mode==='month'?' selected':'')+'>รายเดือน</option></select>'
+   +(p.mode==='day'?'<input type="date" id="rp-day" aria-label="วันที่" value="'+esc(p.day)+'">':'<input type="month" id="rp-month" aria-label="เดือน" value="'+esc(p.month)+'">')
+   +'<select id="rp-st" aria-label="สถานะ"><option value="approved"'+(p.st==='approved'?' selected':'')+'>เฉพาะที่อนุญาตแล้ว</option><option value="pending"'+(p.st==='pending'?' selected':'')+'>รวมที่รอพิจารณา</option></select>'
+   +'<button class="btn primary" data-act="xlsx"'+(l.length?'':' disabled')+'>ดาวน์โหลด Excel</button></div>'
+   +'<p class="hint">'+(l.length?'พบ '+Object.keys(who).length+' คน ('+l.length+' ใบลา)':'ไม่พบผู้ลาในช่วงที่เลือก')+(off?' · วันที่เลือกเป็นวันหยุด':'')+'</p>';
+}
+function reportBox(){return '<div class="section"><div class="sh"><h2>รายงานผู้ลา (Excel)</h2></div><div id="rpBox">'+reportInner()+'</div></div>'}
+function rpChange(el){
+  var p=rpState();
+  if(el.id==='rp-mode')p.mode=el.value;
+  if(el.id==='rp-day')p.day=el.value;
+  if(el.id==='rp-month')p.month=el.value;
+  if(el.id==='rp-st')p.st=el.value;
+  var b=$('#rpBox');if(b)b.innerHTML=reportInner();
+}
+function loadXlsx(){return new Promise(function(res,rej){
+  if(window.XLSX)return res(window.XLSX);
+  var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  sc.onload=function(){window.XLSX?res(window.XLSX):rej(new Error('xlsx'))};sc.onerror=function(){rej(new Error('xlsx'))};
+  document.head.appendChild(sc);
+})}
+async function exportXlsx(btn){
+  var p=rpState(),l=rpList(),rg=rpRange();if(!rg||!l.length)return;
+  var month=p.mode==='month';
+  var title=month?'รายชื่อผู้ลา เดือน'+TH_M[+p.month.slice(5,7)-1]+' '+(+p.month.slice(0,4)+543):'รายชื่อผู้ลา วันที่ '+thLong(p.day);
+  var head=['ลำดับ','ชื่อ-สกุล','ตำแหน่ง','ประเภทการลา','ตั้งแต่วันที่','ถึงวันที่','จำนวนวันทำการ (ทั้งใบลา)'].concat(month?['วันทำการที่ลาในเดือนนี้']:[]).concat(['ผู้ปฏิบัติหน้าที่แทน','สถานะ','เหตุผล']);
+  var data=l.map(function(x,i){var r=x.r;
+    return [i+1,r.name,r.position||'',TYPES[r.type].label,thLong(r.start),thLong(r.end),r.days||0].concat(month?[rpDays(r,rg)]:[]).concat([r.substitute||'',ST_LABEL[statusOf(x.a)],r.reason||''])});
+  var aoa=[[title],[org()],[]].concat([head]).concat(data);
+  var sum=null;
+  if(month){
+    var by={};l.forEach(function(x){var k=x.uid;by[k]=by[k]||{name:x.r.name,position:x.r.position||'',t:{}};by[k].t[x.r.type]=(by[k].t[x.r.type]||0)+rpDays(x.r,rg)});
+    sum=[[title+' (สรุปรายบุคคล)'],[],['ชื่อ-สกุล','ตำแหน่ง'].concat(TYPE_KEYS.map(function(k){return 'ลา'+TYPES[k].label+' (วัน)'})).concat(['รวม (วัน)'])]
+     .concat(Object.keys(by).map(function(k){return by[k]}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'th')}).map(function(b){
+        var tot=0,cols=TYPE_KEYS.map(function(k){var v=b.t[k]||0;tot+=v;return v});return [b.name,b.position].concat(cols).concat([tot])}));
+  }
+  var fname='leave-'+(month?p.month:p.day);
+  btn.disabled=true;
+  try{
+    var X=await loadXlsx(),wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet(aoa);
+    ws['!cols']=[{wch:7},{wch:26},{wch:28},{wch:14},{wch:16},{wch:16},{wch:14}].concat(month?[{wch:16}]:[]).concat([{wch:24},{wch:26},{wch:40}]);
+    ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:head.length-1}},{s:{r:1,c:0},e:{r:1,c:head.length-1}}];
+    X.utils.book_append_sheet(wb,ws,'รายการลา');
+    if(sum){var w2=X.utils.aoa_to_sheet(sum);w2['!cols']=[{wch:26},{wch:28},{wch:16},{wch:16},{wch:16},{wch:16},{wch:12}];X.utils.book_append_sheet(wb,w2,'สรุปรายบุคคล')}
+    X.writeFile(wb,fname+'.xlsx');
+  }catch(err){
+    function q(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}
+    await save(fname+'.csv','\ufeff'+aoa.map(function(r){return r.map(q).join(',')}).join('\r\n'));
+    toast('โหลดตัวสร้าง Excel ไม่ได้ จึงบันทึกเป็นไฟล์ CSV แทน (เปิดด้วย Excel ได้)');
+  }
+  btn.disabled=false;
+}
+
 /* ---------- ผู้ปฏิบัติหน้าที่แทน ---------- */
 var subSigTmp=null;
 function vacCarry(){var e=$('#f-vac');return e?(parseFloat(e.value)||0):0}
@@ -961,6 +1037,7 @@ document.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');if(!el)return;
   var a=el.getAttribute('data-act');
   if(a==='tab'){S.tab=el.getAttribute('data-tab');S.rendered=false;closePane();render();return}
+  if(a==='xlsx'){exportXlsx(el);return}
   if(a==='opensub'){openSub(el.getAttribute('data-id'));return}
   if(a==='subok'||a==='subno'){doSub(el.getAttribute('data-id'),a==='subok',el);return}
   if(a==='clearsubsig'){var c4=$('#s-pad');if(c4&&c4.clearPad)c4.clearPad();return}
@@ -987,6 +1064,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('change',function(e){
   var el=e.target;
+  if(el.id&&el.id.indexOf('rp-')===0){rpChange(el);return}
   if(el.matches&&el.matches('[data-act="role"]')){saveRole(el.getAttribute('data-uid'),el.getAttribute('data-role'),el.checked);return}
   if(el.id==='fl-fy'){S.f.fy=el.value;$('#regTable').innerHTML=regTable()}
   if(el.id==='fl-type'){S.f.type=el.value;$('#regTable').innerHTML=regTable()}

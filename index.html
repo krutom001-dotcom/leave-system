@@ -209,14 +209,25 @@ body{background:radial-gradient(1100px 360px at 50% -140px,#dde5fb 0,transparent
 /* เชื่อมหน้าเว็บกับ Supabase (เรียกผ่านฟังก์ชัน SQL) + ระบบล็อกอินชื่อผู้ใช้/PIN */
 (function(){
 'use strict';
-var CFG=window.APP_CONFIG||{},KEY='leaveSession',sess=null,me=null,DOCS={},X={},synced=false,subs=[],busy=null;
+var CFG=window.APP_CONFIG||{},KEY='leaveSession',sess=null,me=null,DOCS={},X={},synced=false,subs=[],busy=null,ver='';
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 var clone=function(x){return x===undefined?undefined:JSON.parse(JSON.stringify(x))};
 var MSG={bad_login:'ชื่อผู้ใช้หรือรหัสไม่ถูกต้อง',locked:'ใส่รหัสผิดหลายครั้ง ลองใหม่ในอีก 5 นาที',duplicate:'มีชื่อผู้ใช้นี้แล้ว',invalid:'กรอกไม่ครบ (ชื่อผู้ใช้อย่างน้อย 3 ตัว รหัสอย่างน้อย 4 ตัว)',forbidden:'ไม่มีสิทธิ์ทำรายการนี้',too_big:'ข้อมูลใหญ่เกินไป'};
 function note(m){var t=$('#toast');if(!t)return;t.innerHTML='<div>'+esc(m)+'</div>';clearTimeout(note.t);note.t=setTimeout(function(){t.innerHTML=''},3800)}
 
+async function gas(fn,args){
+  var r=await fetch(CFG.gasUrl,{method:'POST',body:JSON.stringify({fn:fn,args:args||{}})});
+  var j=await r.json();
+  if(!j.ok){
+    var m=j.error||'error';
+    if(m==='unauthorized'){localStorage.removeItem(KEY);location.reload()}
+    throw Object.assign(new Error(m),{code:m==='forbidden'?'invalid_argument':'error',msg:m});
+  }
+  return j.data;
+}
 async function rpc(fn,args){
+  if(CFG.gasUrl)return gas(fn,args);
   if(!CFG.url||/xxxx/.test(CFG.url))throw Object.assign(new Error('config'),{code:'config'});
   var h={'Content-Type':'application/json',apikey:CFG.key};
   if(/^eyJ/.test(CFG.key))h.Authorization='Bearer '+CFG.key;
@@ -255,8 +266,9 @@ function notify(){
 function reg(s){s.last=null;subs.push(s);notify()}
 function sync(){
   if(busy)return busy;
-  busy=rpc('app_sync',{p_tok:sess}).then(function(r){
-    DOCS={};r.docs.forEach(function(d){DOCS[d.path]=d.data});X.users=r.users;X.directory=r.directory;X.subtasks=r.subs;synced=true;notify();
+  busy=rpc('app_sync',CFG.gasUrl&&ver?{p_tok:sess,p_ver:ver}:{p_tok:sess}).then(function(r){
+    if(r.same){synced=true;notify();return}
+    ver=r.ver||'';DOCS={};r.docs.forEach(function(d){DOCS[d.path]=d.data});X.users=r.users;X.directory=r.directory;X.subtasks=r.subs;synced=true;notify();
   }).catch(function(e){console.warn(e)}).then(function(){busy=null});
   return busy;
 }
@@ -291,7 +303,7 @@ window.__subReply=async function(owner,id,ok,sig,pos){await rpc('app_sub_reply',
 if(localStorage.getItem(KEY))$('#login').hidden=true;
 function start(){
   $('#login').hidden=true;$('#logout').hidden=false;
-  setInterval(sync,15000);
+  setInterval(sync,CFG.gasUrl?30000:15000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)sync()});
   window.__ready();
 }
@@ -410,9 +422,9 @@ function statusOf(a){
   if(a.hr&&a.hr.decision==='return')return 'returned';
   if(a.dir)return a.dir.decision==='approve'?'approved':'rejected';
   if(a.dep)return 'wait_dir';
-  if(a.head)return 'wait_dep';
-  if(a.hr)return 'wait_head';
-  return 'wait_hr';
+  if(a.hr&&a.head)return 'wait_dep';
+  if(a.head)return 'wait_hr';
+  return 'wait_head';
 }
 function rows(){
   var out=[];
@@ -540,11 +552,11 @@ function errMsg(e){
   return 'เกิดข้อผิดพลาด ลองอีกครั้ง';
 }
 function steps(a){
-  var s=statusOf(a);var lab=['ยื่นใบลา','บุคคลตรวจ','หน.งาน','รองฯ','ผอ.'];
-  var done=[true,!!(a.hr&&a.hr.decision==='ok'),!!(a.head||a.dep),!!a.dep,!!a.dir];var now=false;
+  var s=statusOf(a);var lab=['ยื่นใบลา','หน.งาน','บุคคลตรวจ','รองฯ','ผอ.'];
+  var done=[true,!!a.head,!!(a.hr&&a.hr.decision==='ok'),!!a.dep,!!a.dir];var now=false;
   return '<span class="steps">'+lab.map(function(l,i){
     var c='';
-    if(s==='returned'&&i===1)c='bad';
+    if(s==='returned'&&i===2)c='bad';
     else if(s==='rejected'&&i===4)c='bad';
     else if(done[i])c='done';
     else if(!now&&s!=='returned'&&s!=='rejected'){c='now';now=true}
@@ -674,8 +686,8 @@ function tabsFor(){
   if(!S.profile)return [['profile','ลงทะเบียน',0]];
   var q=function(s){return S.canEdit?queueRows(s).wait.length:0};
   if((S.subTasks||[]).length)t.push(['subs','ผู้ปฏิบัติหน้าที่แทน',subPending()]);
-  if(has('hr')||S.isOwner)t.push(['hr','เจ้าหน้าที่บุคคล',q('hr')]);
   if(has('head'))t.push(['head','หัวหน้างาน',q('head')]);
+  if(has('hr')||S.isOwner)t.push(['hr','เจ้าหน้าที่บุคคล',q('hr')]);
   if(has('dep'))t.push(['dep','รองผู้อำนวยการ',q('dep')]);
   if(has('dir'))t.push(['dir','ผู้อำนวยการ',q('dir')]);
   if(S.isOwner||has('hr'))t.push(['admin','ตั้งค่า',0]);
@@ -777,9 +789,9 @@ function timeline(a){
   function li(cls,title,rec,extra){return '<li><span class="dot '+cls+'"></span><div><b>'+title+'</b>'+(rec?' · '+esc(rec.name)+' · '+esc(thShort(rec.at.slice(0,10))):'')+(extra?'<div class="note">'+extra+'</div>':'')+'</div></li>'}
   var s=statusOf(a);var h='';
   h+=li('ok','ยื่นใบลา',null,'');
+  h+=a.head?li('ok','หัวหน้างานให้ความเห็นแล้ว',a.head,a.head.note?esc(a.head.note):''):li(s==='wait_head'?'now':'','รอความเห็นหัวหน้างาน',null,'');
   h+=a.hr?li(a.hr.decision==='ok'?'ok':'bad',a.hr.decision==='ok'?'เจ้าหน้าที่บุคคลตรวจสอบแล้ว':'เจ้าหน้าที่บุคคลส่งกลับให้แก้ไข',a.hr,a.hr.note?esc(a.hr.note):''):li(s==='wait_hr'?'now':'','รอเจ้าหน้าที่บุคคลตรวจสอบ',null,'');
   if(s!=='returned'){
-    if(a.head||!a.dep)h+=a.head?li('ok','หัวหน้างานให้ความเห็นแล้ว',a.head,a.head.note?esc(a.head.note):''):li(s==='wait_head'?'now':'','รอความเห็นหัวหน้างาน',null,'');
     h+=a.dep?li('ok',a.dep.decision==='agree'?'รองผู้อำนวยการ เห็นควรอนุญาต':'รองผู้อำนวยการ ไม่เห็นควรอนุญาต',a.dep,a.dep.note?esc(a.dep.note):''):li(s==='wait_dep'?'now':'','รอรองผู้อำนวยการพิจารณา',null,'');
     h+=a.dir?li(a.dir.decision==='approve'?'ok':'bad',a.dir.decision==='approve'?'ผู้อำนวยการอนุญาต':'ผู้อำนวยการไม่อนุญาต',a.dir,a.dir.note?esc(a.dir.note):''):li(s==='wait_dir'?'now':'','รอผู้อำนวยการพิจารณา',null,'');
   }
@@ -950,7 +962,7 @@ async function saveStage(uid,id,stage,btn){
   try{
     var ref=S.db.doc('approvals/'+uid);var snap=await ref.get();
     var cur=((snap.exists?snap.data():{})[id])||{};
-    var prevOk=stage==='hr'?true:stage==='head'?(cur.hr&&cur.hr.decision==='ok'):stage==='dep'?!!cur.head:!!cur.dep;
+    var prevOk=stage==='head'?true:stage==='hr'?!!cur.head:stage==='dep'?!!(cur.head&&cur.hr&&cur.hr.decision==='ok'):!!cur.dep;
     if(cur[stage]||!prevOk||(cur.hr&&cur.hr.decision==='return')){toast('ใบลานี้ถูกดำเนินการไปแล้วหรือยังไม่ถึงขั้นตอนของคุณ');closePane();S.busy=false;schedule();return}
     var rec={decision:dec,note:note,by:S.uid,name:nm,position:ps||(S.profile&&S.profile.position)||'',sig:sg,at:new Date().toISOString()};
     var body={};body[id]={};body[id][stage]=rec;

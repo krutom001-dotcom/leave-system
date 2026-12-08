@@ -399,7 +399,7 @@ function workdays(a,b,hol){
   return n;
 }
 var TYPES={sick:{label:'ป่วย',title:'ขอลาป่วย'},personal:{label:'กิจส่วนตัว',title:'ขอลากิจส่วนตัว'},maternity:{label:'คลอดบุตร',title:'ขอลาคลอดบุตร'},vacation:{label:'พักผ่อน',title:'ขอลาพักผ่อน'}};
-var TYPE_KEYS=['sick','personal','maternity','vacation'];var VAC_ENT=10;
+var TYPE_KEYS=['sick','personal','maternity','vacation'];var VAC_ENT=10;var EMP={contract:'จ้างเหมาบริการ',govemp:'พนักงานราชการ',civil:'ข้าราชการ'};
 var DEFAULT_ORG='ศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา';
 var DIRECTOR_POS='ผู้อำนวยการศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา';
 var DEPUTY_POS='รองผู้อำนวยการศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา';
@@ -420,6 +420,7 @@ function has(r){return S.myRoles.indexOf(r)>=0||ownerAll()}
 function statusOf(a){
   a=a||{};
   if(a.hr&&a.hr.decision==='return')return 'returned';
+  if(a.dep&&a.dep.final)return a.dep.decision==='approve'?'approved':'rejected';
   if(a.dir)return a.dir.decision==='approve'?'approved':'rejected';
   if(a.dep)return 'wait_dir';
   if(a.hr&&a.head)return 'wait_dep';
@@ -501,14 +502,14 @@ function paperHtml(r,a,st,cfg){
     return '<tr><td>'+TYPES[k].label+'</td><td>'+cnt(st.prev[k].n)+'</td><td>'+cnt(st.prev[k].d)+'</td><td>'+cnt(st.cur[k].n)+'</td><td>'+cnt(st.cur[k].d)+'</td><td>'+cnt(tot[k].n)+'</td><td>'+cnt(tot[k].d)+'</td></tr>';
   }).join('');
   var hr=a.hr&&a.hr.decision==='ok'?a.hr:null;
-  var head=a.head||null,dep=a.dep||null,dir=a.dir||null;
+  var fin=!!(a.dep&&a.dep.final),con=fin||r.empType==='contract',head=a.head||null,dep=con?null:(a.dep||null),dir=fin?a.dep:(a.dir||null);
   return '<div class="paper">'
   +'<h2>แบบใบลาป่วย กิจส่วนตัว ลาคลอดบุตร ลาพักผ่อน</h2>'
   +'<div class="r">เขียนที่ '+esc(cfg.orgName||DEFAULT_ORG)+'</div>'
   +'<div class="r">วันที่ '+U(String(d.getDate()),40)+' เดือน '+U(TH_M[d.getMonth()],90)+' พ.ศ. '+U(String(d.getFullYear()+543),56)+'</div>'
   +'<div>เรื่อง '+U(T.title,200)+'</div>'
   +'<div>เรียน ผู้อำนวยการศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา</div>'
-  +'<p class="ind">ข้าพเจ้า '+U(r.name,170)+' ตำแหน่ง '+U(r.position,150)+' สังกัด '+esc(cfg.orgName||DEFAULT_ORG)+' สังกัดสำนักบริหารงานการศึกษาพิเศษ สำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน กระทรวงศึกษาธิการ</p>'
+  +'<p class="ind">ข้าพเจ้า '+U(r.name,170)+' ตำแหน่ง '+U(r.position,150)+(r.empType&&EMP[r.empType]?' ('+EMP[r.empType]+')':'')+' สังกัด '+esc(cfg.orgName||DEFAULT_ORG)+' สังกัดสำนักบริหารงานการศึกษาพิเศษ สำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน กระทรวงศึกษาธิการ</p>'
   +'<p class="ind">ขอลา '+CB(r.type==='sick')+'ป่วย '+CB(r.type==='personal')+'กิจส่วนตัว '+CB(r.type==='maternity')+'คลอดบุตร '+CB(r.type==='vacation')+'พักผ่อน เนื่องจาก '+U(r.reason,260)+'</p>'
   +'<p class="ind">ตั้งแต่วันที่ '+U(thLong(r.start),120)+' ถึงวันที่ '+U(thLong(r.end),120)+' มีกำหนด '+U(r.days?String(r.days):'',44)+' วัน</p>'
   +'<p class="ind">ข้าพเจ้าได้ลา '+CB(L&&L.type==='sick')+'ป่วย '+CB(L&&L.type==='personal')+'กิจส่วนตัว '+CB(L&&L.type==='maternity')+'คลอดบุตร '+CB(L&&L.type==='vacation')+'พักผ่อน ครั้งสุดท้ายตั้งแต่วันที่ '+U(L?thLong(L.start):'',110)+' ถึงวันที่ '+U(L?thLong(L.end):'',110)+' มีกำหนด '+U(L?String(L.days):'',40)+' วัน ระหว่างลาจะติดต่อข้าพเจ้าได้ที่ '+U(r.contact,200)+' หมายเลขโทรศัพท์ '+U(r.phone,110)+' และมอบหมายให้ '+U(r.substitute,160)+' ปฏิบัติหน้าที่แทน</p>'
@@ -526,11 +527,11 @@ function paperHtml(r,a,st,cfg){
    +'</div>'
    +'<div><div class="sm">'+CB(dep&&dep.decision==='agree')+'เห็นควรอนุญาต '+CB(dep&&dep.decision==='disagree')+'ไม่เห็นควรอนุญาต</div>'
     +'<div class="sm">'+(dep&&dep.note?U(dep.note,200):U('',200))+'</div>'
-    +sgn(dep&&dep.sig,dep?dep.name:(cfg.deputyName||''),DEPUTY_POS,'ลงชื่อ',dep&&dep.at?dep.at.slice(0,10):'',null,true)
+    +sgn(dep&&dep.sig,dep?dep.name:(con?'':(cfg.deputyName||'')),DEPUTY_POS,'ลงชื่อ',dep&&dep.at?dep.at.slice(0,10):'',null,true)
    +'</div>'
    +'<div><div class="sm">'+CB(dir&&dir.decision==='approve')+'อนุญาต '+CB(dir&&dir.decision==='reject')+'ไม่อนุญาต</div>'
     +'<div class="sm">'+(dir&&dir.note?U(dir.note,200):U('',200))+'</div>'
-    +sgn(dir&&dir.sig,dir?dir.name:(cfg.directorName||''),DIRECTOR_POS,'ลงชื่อ',dir&&dir.at?dir.at.slice(0,10):'',null,true)
+    +sgn(dir&&dir.sig,dir?dir.name:(con?(cfg.deputyName||''):(cfg.directorName||'')),con?DEPUTY_POS:DIRECTOR_POS,'ลงชื่อ',dir&&dir.at?dir.at.slice(0,10):'',null,true)
    +'</div>'
   +'</div></div>';
 }
@@ -551,13 +552,14 @@ function errMsg(e){
   if(c==='declined')return '';
   return 'เกิดข้อผิดพลาด ลองอีกครั้ง';
 }
-function steps(a){
+function steps(a,r){
   var s=statusOf(a);var lab=['ยื่นใบลา','หน.งาน','บุคคลตรวจ','รองฯ','ผอ.'];
   var done=[true,!!a.head,!!(a.hr&&a.hr.decision==='ok'),!!a.dep,!!a.dir];var now=false;
+  if((r&&r.empType==='contract')||(a&&a.dep&&a.dep.final)){lab.pop();done.pop()}
   return '<span class="steps">'+lab.map(function(l,i){
     var c='';
     if(s==='returned'&&i===2)c='bad';
-    else if(s==='rejected'&&i===4)c='bad';
+    else if(s==='rejected'&&i===lab.length-1)c='bad';
     else if(done[i])c='done';
     else if(!now&&s!=='returned'&&s!=='rejected'){c='now';now=true}
     return '<span class="stp '+c+'"><i></i>'+l+'</span>';
@@ -568,7 +570,7 @@ function itemHtml(x,who){
   return '<button class="item" data-act="open" data-uid="'+esc(x.uid)+'" data-id="'+esc(r.id)+'">'
    +'<span class="i-top"><b>'+esc(who?r.name:TYPES[r.type].title)+'</b><span class="chip '+ST_CLS[s]+'">'+ST_LABEL[s]+'</span></span>'
    +'<span class="i-sub">'+(who?TYPES[r.type].label+' · ':'')+thShort(r.start)+' – '+thShort(r.end)+' · '+r.days+' วัน</span>'
-   +steps(x.a)+'</button>';
+   +steps(x.a,x.r)+'</button>';
 }
 function needEditor(){
   return S.canEdit?'':'<div class="notice">บัญชีนี้ไม่มีสิทธิ์ดูหรือลงนามใบลาของผู้อื่น</div>';
@@ -730,6 +732,7 @@ function openComposer(pre){
   showPane('<div class="pane-head"><h2>ยื่นใบลาใหม่</h2><button class="btn sm ghost" data-act="closepane">ปิด</button></div>'
    +'<form id="cf" class="form" autocomplete="off">'
    +'<fieldset class="seg"><legend>ประเภทการลา</legend>'+TYPE_KEYS.map(function(k){return '<label><input type="radio" name="f-type" value="'+k+'"'+((pre.type||'sick')===k?' checked':'')+'><span>'+TYPES[k].label+'</span></label>'}).join('')+'</fieldset>'
+   +'<label>ประเภทบุคลากร<select id="f-emp"><option value="">— เลือก —</option>'+Object.keys(EMP).map(function(k){return '<option value="'+k+'"'+((pre.empType||((S.myReqs||[]).slice(-1)[0]||{}).empType||'')===k?' selected':'')+'>'+EMP[k]+'</option>'}).join('')+'</select><span class="hint" id="f-emp-hint"></span></label>'
    +'<label>เนื่องจาก<textarea id="f-reason" rows="2" required>'+esc(pre.reason||'')+'</textarea></label>'
    +'<div class="row2"><label>ตั้งแต่วันที่<input type="date" id="f-start" required value="'+esc(pre.start||today())+'"></label><label>ถึงวันที่<input type="date" id="f-end" required value="'+esc(pre.end||pre.start||today())+'"></label></div>'
    +'<div class="row2"><label>จำนวนวันทำการ<input type="number" id="f-days" min="0.5" step="0.5" required><span class="hint" id="f-hint">นับไม่รวมเสาร์–อาทิตย์และวันหยุดที่ตั้งไว้ แก้ไขเองได้</span></label><label>วันที่เขียนใบลา<input type="date" id="f-date" value="'+today()+'"></label></div>'
@@ -748,7 +751,7 @@ function openComposer(pre){
   function readForm(){
     var g=function(i){return $('#'+i).value.trim()};
     return {id:'draft',type:($('input[name=f-type]:checked')||{}).value||'sick',reason:g('f-reason'),date:$('#f-date').value||today(),start:$('#f-start').value,end:$('#f-end').value,days:parseFloat($('#f-days').value)||0,
-      contact:g('f-contact'),phone:g('f-phone'),substitute:g('f-sub'),substitutePos:g('f-subpos'),subUid:$('#f-subuid').value||'',vacCarry:vacCarry(),name:S.profile.name,position:S.profile.position,sig:S.profile.sig};
+      contact:g('f-contact'),phone:g('f-phone'),substitute:g('f-sub'),substitutePos:g('f-subpos'),subUid:$('#f-subuid').value||'',empType:$('#f-emp').value||'',vacCarry:vacCarry(),name:S.profile.name,position:S.profile.position,sig:S.profile.sig};
   }
   function auto(){
     if(!touched){$('#f-days').value=workdays($('#f-start').value,$('#f-end').value,holidays())||''}
@@ -763,6 +766,7 @@ function openComposer(pre){
       if(ov.length)warn='ช่วงวันที่นี้ซ้อนกับใบลาเดิมของคุณ ('+thShort(ov[0].start)+' – '+thShort(ov[0].end)+')';
     }
     var vw=$('#vc-wrap');if(vw)vw.hidden=r.type!=='vacation';
+    var eh=$('#f-emp-hint');if(eh)eh.textContent=r.empType==='contract'?'จ้างเหมาบริการ: ใบลาสิ้นสุดที่รองผู้อำนวยการ':'';
     if(!warn&&r.type==='vacation'){var vs=statsFor(S.uid,r),rem=(r.vacCarry||0)+VAC_ENT-vs.prev.vacation.d-(r.days||0);if(rem<0)warn='วันลาพักผ่อนเกินสิทธิ์ '+(-rem)+' วัน ผู้พิจารณาจะเห็นในใบลา'}
     $('#f-warn').innerHTML=warn?'<div class="notice">'+esc(warn)+'</div>':'';
   }
@@ -772,6 +776,7 @@ function openComposer(pre){
   cf.addEventListener('submit',async function(e){
     e.preventDefault();if(S.busy)return;
     var r=readForm();
+    if(!r.empType){toast('เลือกประเภทบุคลากร');return}
     if(!r.reason||!r.start||!r.end||r.end<r.start||!(r.days>0)){toast('กรอกเหตุผล วันที่ และจำนวนวันให้ครบถูกต้อง');return}
     if(!r.subSig)delete r.subSig;
     r.id='L'+Date.now().toString(36);r.createdAt=new Date().toISOString();
@@ -785,15 +790,15 @@ function openComposer(pre){
   auto();update();
 }
 
-function timeline(a){
+function timeline(a,r){
   function li(cls,title,rec,extra){return '<li><span class="dot '+cls+'"></span><div><b>'+title+'</b>'+(rec?' · '+esc(rec.name)+' · '+esc(thShort(rec.at.slice(0,10))):'')+(extra?'<div class="note">'+extra+'</div>':'')+'</div></li>'}
   var s=statusOf(a);var h='';
   h+=li('ok','ยื่นใบลา',null,'');
   h+=a.head?li('ok','หัวหน้างานให้ความเห็นแล้ว',a.head,a.head.note?esc(a.head.note):''):li(s==='wait_head'?'now':'','รอความเห็นหัวหน้างาน',null,'');
   h+=a.hr?li(a.hr.decision==='ok'?'ok':'bad',a.hr.decision==='ok'?'เจ้าหน้าที่บุคคลตรวจสอบแล้ว':'เจ้าหน้าที่บุคคลส่งกลับให้แก้ไข',a.hr,a.hr.note?esc(a.hr.note):''):li(s==='wait_hr'?'now':'','รอเจ้าหน้าที่บุคคลตรวจสอบ',null,'');
   if(s!=='returned'){
-    h+=a.dep?li('ok',a.dep.decision==='agree'?'รองผู้อำนวยการ เห็นควรอนุญาต':'รองผู้อำนวยการ ไม่เห็นควรอนุญาต',a.dep,a.dep.note?esc(a.dep.note):''):li(s==='wait_dep'?'now':'','รอรองผู้อำนวยการพิจารณา',null,'');
-    h+=a.dir?li(a.dir.decision==='approve'?'ok':'bad',a.dir.decision==='approve'?'ผู้อำนวยการอนุญาต':'ผู้อำนวยการไม่อนุญาต',a.dir,a.dir.note?esc(a.dir.note):''):li(s==='wait_dir'?'now':'','รอผู้อำนวยการพิจารณา',null,'');
+    h+=a.dep?li(a.dep.final&&a.dep.decision==='reject'?'bad':'ok',a.dep.final?(a.dep.decision==='approve'?'รองผู้อำนวยการอนุญาต':'รองผู้อำนวยการไม่อนุญาต'):(a.dep.decision==='agree'?'รองผู้อำนวยการ เห็นควรอนุญาต':'รองผู้อำนวยการ ไม่เห็นควรอนุญาต'),a.dep,a.dep.note?esc(a.dep.note):''):li(s==='wait_dep'?'now':'','รอรองผู้อำนวยการพิจารณา',null,'');
+    if(!(a.dep&&a.dep.final)&&!(r&&r.empType==='contract'))h+=a.dir?li(a.dir.decision==='approve'?'ok':'bad',a.dir.decision==='approve'?'ผู้อำนวยการอนุญาต':'ผู้อำนวยการไม่อนุญาต',a.dir,a.dir.note?esc(a.dir.note):''):li(s==='wait_dir'?'now':'','รอผู้อำนวยการพิจารณา',null,'');
   }
   return '<ul class="tl">'+h+'</ul>';
 }
@@ -805,8 +810,8 @@ function actionHtml(x,s){
   var hasSaved=!!(S.profile&&S.profile.sig);
   var defName=stage==='dep'?(S.cfg.deputyName||''):stage==='dir'?(S.cfg.directorName||''):'';
   defName=defName||(S.profile&&S.profile.name)||'';
-  var opts={hr:[['ok','ข้อมูลและสถิติถูกต้อง ส่งต่อ'],['return','ส่งกลับให้ผู้ยื่นแก้ไข']],head:null,dep:[['agree','เห็นควรอนุญาต'],['disagree','ไม่เห็นควรอนุญาต']],dir:[['approve','อนุญาต'],['reject','ไม่อนุญาต']]}[stage];
-  var ttl={hr:'ผลการตรวจสอบ',head:'ความเห็นของหัวหน้างานหน่วยบริการ',dep:'ความเห็นรองผู้อำนวยการ',dir:'คำสั่ง'}[stage];
+  var opts={hr:[['ok','ข้อมูลและสถิติถูกต้อง ส่งต่อ'],['return','ส่งกลับให้ผู้ยื่นแก้ไข']],head:null,dep:(x.r.empType==='contract'?[['approve','อนุญาต'],['reject','ไม่อนุญาต']]:[['agree','เห็นควรอนุญาต'],['disagree','ไม่เห็นควรอนุญาต']]),dir:[['approve','อนุญาต'],['reject','ไม่อนุญาต']]}[stage];
+  var ttl={hr:'ผลการตรวจสอบ',head:'ความเห็นของหัวหน้างานหน่วยบริการ',dep:(x.r.empType==='contract'?'คำสั่งรองผู้อำนวยการ (จ้างเหมาบริการ ใบลาสิ้นสุดที่รองผู้อำนวยการ)':'ความเห็นรองผู้อำนวยการ'),dir:'คำสั่ง'}[stage];
   return '<div class="act"><h3 style="margin-bottom:10px">'+ttl+'</h3><div class="form">'
    +(opts?'<fieldset class="seg"><legend class="hint">เลือกหนึ่งข้อ</legend>'+opts.map(function(o,i){return '<label><input type="radio" name="dec" value="'+o[0]+'"'+(i===0?' checked':'')+'><span>'+o[1]+'</span></label>'}).join('')+'</fieldset>':'')
    +'<label>'+(stage==='head'?'ความเห็น <span class="hint">(จำเป็น)</span>':'หมายเหตุ'+(stage==='hr'?' <span class="hint">(จำเป็นเมื่อส่งกลับ)</span>':' <span class="hint">(ถ้ามี)</span>'))+'<textarea id="a-note" rows="2"></textarea></label>'
@@ -821,7 +826,7 @@ function openDetail(uid,id){
   var s=statusOf(x.a),r=x.r;
   S.pane='detail';
   showPane('<div class="pane-head"><div style="min-width:0"><h2>'+esc(TYPES[r.type].title)+' · '+esc(r.name)+'</h2><span class="chip '+ST_CLS[s]+'">'+ST_LABEL[s]+'</span></div><button class="btn sm ghost" data-act="closepane">ปิด</button></div>'
-   +subLine(r)+timeline(x.a)
+   +subLine(r)+timeline(x.a,r)
    +'<div class="actions">'+(S.dl?'<button class="btn sm" data-act="dlpaper" data-uid="'+esc(uid)+'" data-id="'+esc(id)+'">ดาวน์โหลดใบลา (เปิดแล้วสั่งพิมพ์ได้)</button>':'')
    +((uid===S.uid&&(s==='returned'||s==='rejected'))?'<button class="btn sm" data-act="reuse" data-id="'+esc(id)+'">ยื่นใหม่จากใบนี้</button>':'')+'</div>'
    +'<div class="papers">'+paperHtml(r,x.a,statsFor(uid,r),S.cfg)+'</div>'
@@ -877,9 +882,9 @@ async function exportXlsx(btn){
   var p=rpState(),l=rpList(),rg=rpRange();if(!rg||!l.length)return;
   var month=p.mode==='month';
   var title=month?'รายชื่อผู้ลา เดือน'+TH_M[+p.month.slice(5,7)-1]+' '+(+p.month.slice(0,4)+543):'รายชื่อผู้ลา วันที่ '+thLong(p.day);
-  var head=['ลำดับ','ชื่อ-สกุล','ตำแหน่ง','ประเภทการลา','ตั้งแต่วันที่','ถึงวันที่','จำนวนวันทำการ (ทั้งใบลา)'].concat(month?['วันทำการที่ลาในเดือนนี้']:[]).concat(['ผู้ปฏิบัติหน้าที่แทน','สถานะ','เหตุผล']);
+  var head=['ลำดับ','ชื่อ-สกุล','ตำแหน่ง','ประเภทบุคลากร','ประเภทการลา','ตั้งแต่วันที่','ถึงวันที่','จำนวนวันทำการ (ทั้งใบลา)'].concat(month?['วันทำการที่ลาในเดือนนี้']:[]).concat(['ผู้ปฏิบัติหน้าที่แทน','สถานะ','เหตุผล']);
   var data=l.map(function(x,i){var r=x.r;
-    return [i+1,r.name,r.position||'',TYPES[r.type].label,thLong(r.start),thLong(r.end),r.days||0].concat(month?[rpDays(r,rg)]:[]).concat([r.substitute||'',ST_LABEL[statusOf(x.a)],r.reason||''])});
+    return [i+1,r.name,r.position||'',EMP[r.empType]||'',TYPES[r.type].label,thLong(r.start),thLong(r.end),r.days||0].concat(month?[rpDays(r,rg)]:[]).concat([r.substitute||'',ST_LABEL[statusOf(x.a)],r.reason||''])});
   var aoa=[[title],[org()],[]].concat([head]).concat(data);
   var sum=null;
   if(month){
@@ -892,7 +897,7 @@ async function exportXlsx(btn){
   btn.disabled=true;
   try{
     var X=await loadXlsx(),wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet(aoa);
-    ws['!cols']=[{wch:7},{wch:26},{wch:28},{wch:14},{wch:16},{wch:16},{wch:14}].concat(month?[{wch:16}]:[]).concat([{wch:24},{wch:26},{wch:40}]);
+    ws['!cols']=[{wch:7},{wch:26},{wch:28},{wch:16},{wch:14},{wch:16},{wch:16},{wch:14}].concat(month?[{wch:16}]:[]).concat([{wch:24},{wch:26},{wch:40}]);
     ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:head.length-1}},{s:{r:1,c:0},e:{r:1,c:head.length-1}}];
     X.utils.book_append_sheet(wb,ws,'รายการลา');
     if(sum){var w2=X.utils.aoa_to_sheet(sum);w2['!cols']=[{wch:26},{wch:28},{wch:16},{wch:16},{wch:16},{wch:16},{wch:12}];X.utils.book_append_sheet(wb,w2,'สรุปรายบุคคล')}
@@ -964,7 +969,9 @@ async function saveStage(uid,id,stage,btn){
     var cur=((snap.exists?snap.data():{})[id])||{};
     var prevOk=stage==='head'?true:stage==='hr'?!!cur.head:stage==='dep'?!!(cur.head&&cur.hr&&cur.hr.decision==='ok'):!!cur.dep;
     if(cur[stage]||!prevOk||(cur.hr&&cur.hr.decision==='return')){toast('ใบลานี้ถูกดำเนินการไปแล้วหรือยังไม่ถึงขั้นตอนของคุณ');closePane();S.busy=false;schedule();return}
+    var xr=(rows().filter(function(y){return y.uid===uid&&y.r.id===id})[0]||{}).r||{};
     var rec={decision:dec,note:note,by:S.uid,name:nm,position:ps||(S.profile&&S.profile.position)||'',sig:sg,at:new Date().toISOString()};
+    if(stage==='dep'&&xr.empType==='contract')rec.final=true;
     var body={};body[id]={};body[id][stage]=rec;
     if(snap.exists)await ref.update(body);else await ref.set(body);
     toast('บันทึกแล้ว');closePane();
@@ -1000,11 +1007,11 @@ async function save(fname,data){
 function csvDownload(){
   var list=filtered();
   function q(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}
-  var head=['ปีงบประมาณ','ชื่อ','ตำแหน่ง','ประเภท','ตั้งแต่','ถึง','จำนวนวันทำการ','สถานะ','เหตุผล','ผู้ตรวจสอบ','ความเห็นหัวหน้างาน','ความเห็นรองผู้อำนวยการ','ผู้อนุญาต'];
+  var head=['ปีงบประมาณ','ชื่อ','ตำแหน่ง','ประเภทบุคลากร','ประเภท','ตั้งแต่','ถึง','จำนวนวันทำการ','สถานะ','เหตุผล','ผู้ตรวจสอบ','ความเห็นหัวหน้างาน','ความเห็นรองผู้อำนวยการ','ผู้อนุญาต'];
   var lines=[head.map(q).join(',')];
   list.forEach(function(x){
     var r=x.r,a=x.a;
-    lines.push([fyOf(r.start)+543,r.name,r.position,TYPES[r.type].label,r.start,r.end,r.days,ST_LABEL[statusOf(a)],r.reason,a.hr?a.hr.name:'',a.head?a.head.name+' ('+a.head.note+')':'',a.dep?a.dep.name+' ('+(a.dep.decision==='agree'?'เห็นควร':'ไม่เห็นควร')+')':'',a.dir?a.dir.name+' ('+(a.dir.decision==='approve'?'อนุญาต':'ไม่อนุญาต')+')':''].map(q).join(','));
+    lines.push([fyOf(r.start)+543,r.name,r.position,EMP[r.empType]||'',TYPES[r.type].label,r.start,r.end,r.days,ST_LABEL[statusOf(a)],r.reason,a.hr?a.hr.name:'',a.head?a.head.name+' ('+a.head.note+')':'',a.dep?a.dep.name+' ('+(a.dep.decision==='agree'?'เห็นควร':'ไม่เห็นควร')+')':'',a.dir?a.dir.name+' ('+(a.dir.decision==='approve'?'อนุญาต':'ไม่อนุญาต')+')':''].map(q).join(','));
   });
   save('leave-register.csv','﻿'+lines.join('\r\n'));
 }

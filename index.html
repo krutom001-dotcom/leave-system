@@ -258,7 +258,7 @@ var CFG=window.APP_CONFIG||{},KEY='leaveSession',sess=null,me=null,DOCS={},X={},
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 var clone=function(x){return x===undefined?undefined:JSON.parse(JSON.stringify(x))};
-var MSG={bad_login:'ชื่อผู้ใช้หรือรหัสไม่ถูกต้อง',locked:'ใส่รหัสผิดหลายครั้ง ลองใหม่ในอีก 5 นาที',duplicate:'มีชื่อผู้ใช้นี้แล้ว',invalid:'กรอกไม่ครบ (ชื่อผู้ใช้อย่างน้อย 3 ตัว รหัสอย่างน้อย 4 ตัว)',forbidden:'ไม่มีสิทธิ์ทำรายการนี้',too_big:'ข้อมูลใหญ่เกินไป'};
+var MSG={bad_login:'ชื่อผู้ใช้หรือรหัสไม่ถูกต้อง',locked:'ใส่รหัสผิดหลายครั้ง ลองใหม่ในอีก 5 นาที',duplicate:'มีชื่อผู้ใช้นี้แล้ว',invalid:'กรอกไม่ครบ (ชื่อผู้ใช้อย่างน้อย 3 ตัว รหัสอย่างน้อย 4 ตัว)',forbidden:'ไม่มีสิทธิ์ทำรายการนี้',bad_old:'PIN เดิมไม่ถูกต้อง',too_big:'ข้อมูลใหญ่เกินไป'};
 function note(m){var t=$('#toast');if(!t)return;t.innerHTML='<div>'+esc(m)+'</div>';clearTimeout(note.t);note.t=setTimeout(function(){t.innerHTML=''},3800)}
 
 async function gas(fn,args){
@@ -346,10 +346,11 @@ window.claude={use:async function(n){await ready;return n==='db'?db:n==='user'?u
 window.__subReply=async function(owner,id,ok,sig,pos){await rpc('app_sub_reply',{p_tok:sess,p_owner:owner,p_id:id,p_ok:ok,p_sig:sig,p_pos:pos});await sync()};
 /* ---- ล็อกอิน ---- */
 if(localStorage.getItem(KEY))$('#login').hidden=true;
-function start(){
-  $('#login').hidden=true;$('#logout').hidden=false;
+async function start(){
+  $('#login').hidden=true;$('#logout').hidden=false;$('#chpin').hidden=false;
   setInterval(sync,CFG.gasUrl?30000:15000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)sync()});
+  await sync();   /* โหลดข้อมูลครั้งแรกทันที ไม่รอรอบตั้งเวลา */
   window.__ready();
 }
 async function login(e){
@@ -369,6 +370,7 @@ async function logout(){
 document.addEventListener('DOMContentLoaded',async function(){
   $('#lgf').addEventListener('submit',login);
   $('#logout').addEventListener('click',logout);
+  $('#chpin').addEventListener('click',chPinDialog);
   var tok=localStorage.getItem(KEY);
   if(tok){
     try{me=await rpc('app_me',{p_tok:tok});sess=tok;start();return}
@@ -377,29 +379,105 @@ document.addEventListener('DOMContentLoaded',async function(){
   $('#login').hidden=false;
 });
 
-/* ---- จัดการบัญชีผู้ใช้ (แท็บ ตั้งค่า สำหรับผู้ดูแลระบบ) ---- */
+/* ---- จัดการบัญชีผู้ใช้ (ผู้ดูแลระบบ และเจ้าหน้าที่บุคคล) ---- */
 window.__staffList=function(S){
   var us=window.__users;
   if(us&&us.length)return us.map(function(u){return {id:u.id,p:S.staff[u.id]||{name:u.name,position:'ยังไม่ลงทะเบียนโปรไฟล์'}}});
   return Object.keys(S.staff).map(function(k){return {id:k,p:S.staff[k]}});
 };
+var UM={q:'',page:1},PAGE=5,ROLE_TH={hr:'เจ้าหน้าที่บุคคล',head:'หัวหน้า/รองฯ',dep:'รองผู้อำนวยการ',dir:'ผู้อำนวยการ'};
+function genPin(){var a=new Uint32Array(1);crypto.getRandomValues(a);return String(100000+(a[0]%900000))}
+function umFiltered(){var q=UM.q.trim().toLowerCase(),us=window.__users||[];return q?us.filter(function(u){return (u.username+' '+u.name).toLowerCase().indexOf(q)>=0}):us}
+function umList(){
+  var l=umFiltered(),n=l.length,pages=Math.max(1,Math.ceil(n/PAGE)),adm=!!(me&&me.is_admin);
+  if(UM.page>pages)UM.page=pages;if(UM.page<1)UM.page=1;
+  if(!n)return '<div class="empty">'+(UM.q?'ไม่พบรายชื่อที่ค้นหา':'ยังไม่มีบัญชี')+'</div>';
+  var a=(UM.page-1)*PAGE,rs=l.slice(a,a+PAGE);
+  var t='<div class="tbl-wrap"><table class="t"><thead><tr><th>ชื่อผู้ใช้</th><th>ชื่อ–สกุล</th><th>สิทธิ์</th><th></th></tr></thead><tbody>'+rs.map(function(u){
+    var role=u.is_admin?'ผู้ดูแลระบบ':(u.roles&&u.roles.length?u.roles.map(function(r){return ROLE_TH[r]||r}).join(', '):'ผู้ใช้');
+    var can=adm||!u.priv;
+    return '<tr><td>'+esc(u.username)+'</td><td>'+esc(u.name)+'</td><td>'+esc(role)+'</td><td>'
+      +(can?'<button class="btn sm" data-u="pin" data-id="'+esc(u.id)+'">ตั้ง PIN ใหม่</button>':'<span class="hint">ผู้ดูแลระบบเท่านั้น</span>')
+      +(adm?' <button class="btn sm danger" data-u="del" data-id="'+esc(u.id)+'">ลบ</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>';
+  var o='';for(var i=1;i<=pages;i++)o+='<option value="'+i+'"'+(i===UM.page?' selected':'')+'>หน้า '+i+' / '+pages+'</option>';
+  return t+'<div class="filters" style="margin-top:10px;align-items:center"><button class="btn sm" data-um="prev"'+(UM.page<=1?' disabled':'')+'>‹ ก่อนหน้า</button>'
+    +'<select id="um-page" aria-label="เลือกหน้า">'+o+'</select><button class="btn sm" data-um="next"'+(UM.page>=pages?' disabled':'')+'>ถัดไป ›</button>'
+    +'<span class="hint">แสดง '+(a+1)+'–'+(a+rs.length)+' จาก '+n+' รายชื่อ</span></div>';
+}
+function umRefresh(){var l=$('#um-list');if(l)l.innerHTML=umList()}
 window.__usersHtml=function(){
-  var us=window.__users||[];
-  return '<div class="section"><h2>บัญชีผู้ใช้</h2><p class="muted small">สร้างชื่อผู้ใช้และ PIN ให้บุคลากรแต่ละคน แล้วแจ้งให้เข้าสู่ระบบและลงทะเบียนโปรไฟล์ในครั้งแรก</p>'
-   +'<div class="inl" style="margin-bottom:10px"><label class="lbl">ชื่อผู้ใช้<input id="u-user" autocomplete="off"></label><label class="lbl">ชื่อ–สกุล<input id="u-name" autocomplete="off"></label><label class="lbl">PIN หรือรหัสผ่าน<input id="u-pin" autocomplete="new-password"></label>'
-   +'<label class="lbl" style="flex:none;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="u-adm" style="width:20px;height:20px;min-height:0">ผู้ดูแลระบบ</label><button class="btn primary" data-u="add">เพิ่มบัญชี</button></div>'
-   +(us.length?'<div class="tbl-wrap"><table class="t"><thead><tr><th>ชื่อผู้ใช้</th><th>ชื่อ–สกุล</th><th>สิทธิ์</th><th></th></tr></thead><tbody>'
-     +us.map(function(u){return '<tr><td>'+esc(u.username)+'</td><td>'+esc(u.name)+'</td><td>'+(u.is_admin?'ผู้ดูแลระบบ':'ผู้ใช้')+'</td><td><button class="btn sm" data-u="pin" data-id="'+esc(u.id)+'">ตั้ง PIN ใหม่</button> <button class="btn sm danger" data-u="del" data-id="'+esc(u.id)+'">ลบ</button></td></tr>'}).join('')
-     +'</tbody></table></div>':'<div class="empty">ยังไม่มีบัญชี</div>')+'</div>';
+  var adm=!!(me&&me.is_admin);
+  return '<div class="section"><h2>บัญชีผู้ใช้</h2><p class="muted small">'+(adm?'สร้างชื่อผู้ใช้และ PIN ให้บุคลากรแต่ละคน แล้วแจ้งให้เข้าสู่ระบบและลงทะเบียนโปรไฟล์ในครั้งแรก':'ตั้ง PIN ใหม่ให้บุคลากรที่ลืมรหัส (ไม่รวมผู้ดูแลระบบและผู้ที่มีบทบาทอนุมัติ)')+' · ระบบเก็บ PIN แบบเข้ารหัส ดูรหัสเดิมย้อนหลังไม่ได้ แต่ตั้งใหม่แล้วดูและคัดลอกส่งให้ผู้ใช้ได้ทันที</p>'
+   +(adm?'<div class="inl" style="margin-bottom:10px"><label class="lbl">ชื่อผู้ใช้<input id="u-user" autocomplete="off"></label><label class="lbl">ชื่อ–สกุล<input id="u-name" autocomplete="off"></label><label class="lbl">PIN หรือรหัสผ่าน<input id="u-pin" autocomplete="off"></label>'
+     +'<button type="button" class="btn" data-u="genpin">สุ่ม PIN</button><label class="lbl" style="flex:none;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="u-adm" style="width:20px;height:20px;min-height:0">ผู้ดูแลระบบ</label><button class="btn primary" data-u="add">เพิ่มบัญชี</button></div>':'')
+   +'<div class="filters"><input id="um-q" type="search" placeholder="ค้นหาชื่อหรือชื่อผู้ใช้ (ครูหลายร้อยคน พิมพ์ค้นหาได้)" value="'+esc(UM.q)+'" aria-label="ค้นหา"></div><div id="um-list">'+umList()+'</div></div>';
 };
+document.addEventListener('input',function(e){if(e.target.id==='um-q'){UM.q=e.target.value;UM.page=1;umRefresh()}});
+document.addEventListener('change',function(e){if(e.target.id==='um-page'){UM.page=+e.target.value;umRefresh()}});
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-um]');if(!b)return;
+  UM.page+=b.getAttribute('data-um')==='next'?1:-1;umRefresh();
+});
+
+/* หน้าต่างโต้ตอบ */
+function modal(html){
+  var m=document.getElementById('um-modal');if(m)m.remove();
+  m=document.createElement('div');m.id='um-modal';
+  m.style.cssText='position:fixed;inset:0;z-index:80;background:rgba(16,33,63,.55);display:grid;place-items:center;padding:16px;overflow:auto';
+  m.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:16px;padding:22px;max-width:460px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:12px">'+html+'</div>';
+  document.body.appendChild(m);return m;
+}
+function closeModal(){var m=document.getElementById('um-modal');if(m)m.remove()}
+function credCard(title,username,pin,name){
+  var txt='ระบบลาออนไลน์\nชื่อ: '+name+'\nชื่อผู้ใช้: '+username+'\nPIN: '+pin+'\nเข้าสู่ระบบที่: '+location.href.split('#')[0];
+  var m=modal('<h3>'+esc(title)+'</h3><div class="notice info" style="font-size:1.1rem"><div>ชื่อ: <b>'+esc(name)+'</b></div><div>ชื่อผู้ใช้: <b>'+esc(username)+'</b></div><div>PIN: <b style="font-size:1.5rem;letter-spacing:.12em">'+esc(pin)+'</b></div></div>'
+   +'<p class="hint">ระบบเก็บเฉพาะรหัสที่เข้ารหัสแล้ว จะดูรหัสนี้ย้อนหลังไม่ได้ จดหรือคัดลอกส่งให้ผู้ใช้ตอนนี้ และแนะนำให้ผู้ใช้กด "เปลี่ยน PIN" เป็นรหัสของตนเอง</p>'
+   +'<div class="actions"><button class="btn primary" id="um-copy">คัดลอกข้อความ</button><button class="btn" id="um-close">ปิด</button></div>');
+  m.querySelector('#um-close').onclick=closeModal;
+  m.querySelector('#um-copy').onclick=function(){try{navigator.clipboard.writeText(txt);note('คัดลอกแล้ว')}catch(x){note('คัดลอกไม่ได้ ให้จดรหัสไว้')}};
+}
+function pinDialog(u){
+  var m=modal('<h3>ตั้ง PIN ใหม่ให้ '+esc(u.name)+'</h3><p class="hint">ชื่อผู้ใช้: <b>'+esc(u.username)+'</b> · ผู้ใช้จะถูกออกจากระบบทุกเครื่อง</p>'
+   +'<label>PIN ใหม่ (อย่างน้อย 4 ตัว)<input id="um-newpin" value="'+genPin()+'" autocomplete="off"></label><div id="um-err" class="lg-err" role="alert"></div>'
+   +'<div class="actions"><button class="btn primary" id="um-ok">บันทึก</button><button class="btn" id="um-gen">สุ่มใหม่</button><button class="btn" id="um-cancel">ยกเลิก</button></div>');
+  var inp=m.querySelector('#um-newpin');
+  m.querySelector('#um-gen').onclick=function(){inp.value=genPin()};
+  m.querySelector('#um-cancel').onclick=closeModal;
+  m.querySelector('#um-ok').onclick=async function(){
+    var pin=inp.value.trim(),er=m.querySelector('#um-err');
+    if(pin.length<4){er.textContent='PIN ต้องมีอย่างน้อย 4 ตัว';return}
+    this.disabled=true;
+    try{await rpc('app_user_pin',{p_tok:sess,p_uid:u.id,p_pin:pin});credCard('ตั้ง PIN ใหม่แล้ว',u.username,pin,u.name);await sync()}
+    catch(err){er.textContent=MSG[err.msg]||'ทำรายการไม่สำเร็จ';this.disabled=false}
+  };
+}
+function chPinDialog(){
+  var m=modal('<h3>เปลี่ยน PIN ของฉัน</h3><label>PIN เดิม<input id="cp-old" type="password" autocomplete="current-password"></label>'
+   +'<label>PIN ใหม่ (อย่างน้อย 4 ตัว)<input id="cp-new" type="password" autocomplete="new-password"></label><label>ยืนยัน PIN ใหม่<input id="cp-new2" type="password" autocomplete="new-password"></label>'
+   +'<div id="cp-err" class="lg-err" role="alert"></div><div class="actions"><button class="btn primary" id="cp-ok">บันทึก</button><button class="btn" id="cp-cancel">ยกเลิก</button></div>');
+  m.querySelector('#cp-cancel').onclick=closeModal;
+  m.querySelector('#cp-ok').onclick=async function(){
+    var o=m.querySelector('#cp-old').value,n=m.querySelector('#cp-new').value,n2=m.querySelector('#cp-new2').value,er=m.querySelector('#cp-err');
+    if(n.length<4){er.textContent='PIN ใหม่ต้องมีอย่างน้อย 4 ตัว';return}
+    if(n!==n2){er.textContent='PIN ใหม่ทั้งสองช่องไม่ตรงกัน';return}
+    this.disabled=true;
+    try{await rpc('app_pin_change',{p_tok:sess,p_old:o,p_new:n});closeModal();note('เปลี่ยน PIN แล้ว')}
+    catch(err){er.textContent=MSG[err.msg]||'ทำรายการไม่สำเร็จ';this.disabled=false}
+  };
+}
 document.addEventListener('click',async function(e){
-  var b=e.target.closest('[data-u]');if(!b)return;
+  var b=e.target.closest&&e.target.closest('[data-u]');if(!b)return;
   var a=b.getAttribute('data-u'),id=b.getAttribute('data-id');
+  var u=(window.__users||[]).filter(function(x){return x.id===id})[0];
   try{
-    if(a==='add'){await rpc('app_user_add',{p_tok:sess,p_user:$('#u-user').value,p_name:$('#u-name').value,p_pin:$('#u-pin').value,p_admin:$('#u-adm').checked});note('เพิ่มบัญชีแล้ว')}
-    if(a==='pin'){var p=prompt('ตั้ง PIN หรือรหัสผ่านใหม่ (อย่างน้อย 4 ตัว)');if(!p)return;await rpc('app_user_pin',{p_tok:sess,p_uid:id,p_pin:p});note('เปลี่ยน PIN แล้ว')}
-    if(a==='del'){if(!confirm('ลบบัญชีนี้? ใบลาเดิมยังอยู่ในระบบ'))return;await rpc('app_user_del',{p_tok:sess,p_uid:id});note('ลบบัญชีแล้ว')}
-    await sync();
+    if(a==='genpin'){var pi=$('#u-pin');if(pi)pi.value=genPin();return}
+    if(a==='add'){
+      var un=$('#u-user').value.trim(),nm=$('#u-name').value.trim(),pn=$('#u-pin').value.trim();
+      await rpc('app_user_add',{p_tok:sess,p_user:un,p_name:nm,p_pin:pn,p_admin:$('#u-adm').checked});
+      await sync();credCard('เพิ่มบัญชีแล้ว',un,pn,nm);return;
+    }
+    if(a==='pin'){if(u)pinDialog(u);return}
+    if(a==='del'){if(!confirm('ลบบัญชีนี้? ใบลาเดิมยังอยู่ในระบบ'))return;await rpc('app_user_del',{p_tok:sess,p_uid:id});note('ลบบัญชีแล้ว');await sync()}
   }catch(err){note(MSG[err.msg]||'ทำรายการไม่สำเร็จ')}
 });
 })();
@@ -413,7 +491,7 @@ document.addEventListener('click',async function(e){
       </div>
       <div style="min-width:0"><div class="org" id="orgname">ศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา</div><h1>ระบบลาออนไลน์</h1></div>
     </div>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="who" id="who"></div><button class="btn sm" id="logout" hidden>ออกจากระบบ</button></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="who" id="who"></div><button class="btn sm" id="chpin" hidden>เปลี่ยน PIN</button><button class="btn sm" id="logout" hidden>ออกจากระบบ</button></div>
   </header>
   <nav class="tabs" id="nav" aria-label="เมนู"></nav>
   <main id="main"><section id="pane" hidden></section><section id="view"><div class="empty">กำลังเชื่อมต่อ…</div></section></main>
@@ -710,7 +788,7 @@ function viewAdmin(){
       return '<div class="item" style="cursor:default"><span class="i-top"><b>'+esc(s.p.name)+'</b><span class="muted small">'+esc(s.p.position)+'</span></span>'
        +'<span class="rolecell">'+['hr','head','dep','dir'].map(function(k){return '<label><input type="checkbox" data-act="role" data-uid="'+esc(s.id)+'" data-role="'+k+'"'+(rl.indexOf(k)>=0?' checked':'')+(S.isOwner?'':' disabled')+'>'+ROLE_LABEL[k]+'</label>'}).join('')+'</span>'+headAreaSel(s.id,rl)+'</div>';
      }).join('')+'</div>':'<div class="empty">ยังไม่มีบุคลากรลงทะเบียน</div>')+'</div>'
-   +(S.isOwner?__usersHtml():'')+'<div class="section"><h2>ข้อมูลหน่วยงานบนใบลา</h2><div class="form" style="max-width:640px">'
+   +((S.isOwner||has('hr'))?__usersHtml():'')+'<div class="section"><h2>ข้อมูลหน่วยงานบนใบลา</h2><div class="form" style="max-width:640px">'
    +'<label>ชื่อหน่วยงาน<input id="c-org" value="'+esc(org())+'"></label>'
    +'<div class="row2"><label>ชื่อผู้อำนวยการ (พิมพ์ก่อนลงนาม)<input id="c-dir" value="'+esc(S.cfg.directorName||'')+'"></label><label>ชื่อรองผู้อำนวยการ (พิมพ์ก่อนลงนาม)<input id="c-dep" value="'+esc(S.cfg.deputyName||'')+'"></label></div>'
    +'<label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="c-all"'+(S.cfg.ownerAll!==false?' checked':'')+(S.isOwner?'':' disabled')+' style="width:20px;height:20px;min-height:0;flex:none"><span>ผู้ดูแลระบบทำหน้าที่ได้ทุกบทบาท รวมถึงลงนามใบลาของตนเอง (โหมดทดสอบ ปิดได้เมื่อเริ่มใช้งานจริง)</span></label>'
@@ -1308,7 +1386,7 @@ function sub(ref,fn){
     sub(db.collection('directory'),function(q){S.dir=q.docs.map(function(d){return d.data()})});
     sub(db.collection('subtasks'),function(q){S.subTasks=q.docs.map(function(d){return d.data()})});
     if(S.canEdit){
-      if(S.isOwner)sub(db.collection('users'),function(q){window.__users=q.docs.map(function(d){var x=d.data();x.id=d.id;return x})});sub(db.collection('staff'),function(q){S.staff={};q.docs.forEach(function(d){S.staff[d.id]=d.data()})});
+      sub(db.collection('users'),function(q){window.__users=q.docs.map(function(d){var x=d.data();x.id=d.id;return x})});sub(db.collection('staff'),function(q){S.staff={};q.docs.forEach(function(d){S.staff[d.id]=d.data()})});
       sub(db.collection('leaves'),function(q){S.leaves={};q.docs.forEach(function(d){S.leaves[d.id]=d.data()})});
       sub(db.collection('approvals'),function(q){S.appr={};q.docs.forEach(function(d){S.appr[d.id]=d.data()})});
       sub(db.collection('vacadj'),function(q){var m={};q.docs.forEach(function(d){m[d.id]=d.data()});S.vacadj=m});

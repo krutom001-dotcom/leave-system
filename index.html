@@ -783,11 +783,7 @@ function viewAdmin(){
   var canCfg=S.isOwner;
   return needEditor()
    +'<div class="section"><h2>บุคลากรและบทบาท</h2><p class="muted small">ผู้ดูแลระบบกำหนดบทบาทให้บุคลากรแต่ละคนได้ที่นี่ บทบาทมีผลเต็มที่เมื่อผู้ใช้ออกจากระบบแล้วเข้าใหม่</p>'
-   +(staff.length?'<div class="list">'+staff.map(function(s){
-      var rl=(S.roles[s.id]||[]);
-      return '<div class="item" style="cursor:default"><span class="i-top"><b>'+esc(s.p.name)+'</b><span class="muted small">'+esc(s.p.position)+'</span></span>'
-       +'<span class="rolecell">'+['hr','head','dep','dir'].map(function(k){return '<label><input type="checkbox" data-act="role" data-uid="'+esc(s.id)+'" data-role="'+k+'"'+(rl.indexOf(k)>=0?' checked':'')+(S.isOwner?'':' disabled')+'>'+ROLE_LABEL[k]+'</label>'}).join('')+'</span>'+headAreaSel(s.id,rl)+'</div>';
-     }).join('')+'</div>':'<div class="empty">ยังไม่มีบุคลากรลงทะเบียน</div>')+'</div>'
+   +'<div class="filters"><input id="rm-q" type="search" placeholder="ค้นหาชื่อหรือตำแหน่ง (ครูหลายร้อยคน พิมพ์ค้นหาได้)" value="'+esc((S.rm&&S.rm.q)||'')+'" aria-label="ค้นหาบุคลากร"></div><div id="rm-list">'+roleList()+'</div></div>'
    +((S.isOwner||has('hr'))?__usersHtml():'')+'<div class="section"><h2>ข้อมูลหน่วยงานบนใบลา</h2><div class="form" style="max-width:640px">'
    +'<label>ชื่อหน่วยงาน<input id="c-org" value="'+esc(org())+'"></label>'
    +'<div class="row2"><label>ชื่อผู้อำนวยการ (พิมพ์ก่อนลงนาม)<input id="c-dir" value="'+esc(S.cfg.directorName||'')+'"></label><label>ชื่อรองผู้อำนวยการ (พิมพ์ก่อนลงนาม)<input id="c-dep" value="'+esc(S.cfg.deputyName||'')+'"></label></div>'
@@ -1078,6 +1074,34 @@ async function exportXlsx(btn){
   btn.disabled=false;
 }
 
+/* ---------- บุคลากรและบทบาท: ค้นหา + แบ่งหน้าครั้งละ 5 คน ---------- */
+var RM_PAGE=5;
+function roleRowHtml(s){
+  var rl=(S.roles[s.id]||[]);
+  return '<div class="item" style="cursor:default"><span class="i-top"><b>'+esc(s.p.name)+'</b><span class="muted small">'+esc(s.p.position||'')+'</span></span>'
+   +'<span class="rolecell">'+['hr','head','dep','dir'].map(function(k){return '<label><input type="checkbox" data-act="role" data-uid="'+esc(s.id)+'" data-role="'+k+'"'+(rl.indexOf(k)>=0?' checked':'')+(S.isOwner?'':' disabled')+'>'+ROLE_LABEL[k]+'</label>'}).join('')+'</span>'+headAreaSel(s.id,rl)+'</div>';
+}
+function roleList(){
+  var rm=S.rm||(S.rm={q:'',page:1}),q=String(rm.q||'').trim().toLowerCase();
+  var l=__staffList(S).sort(function(a,b){return String(a.p.name).localeCompare(String(b.p.name),'th')});
+  if(q)l=l.filter(function(x){return (String(x.p.name)+' '+String(x.p.position||'')).toLowerCase().indexOf(q)>=0});
+  var n=l.length,pages=Math.max(1,Math.ceil(n/RM_PAGE));
+  if(rm.page>pages)rm.page=pages;if(rm.page<1)rm.page=1;
+  if(!n)return '<div class="empty">'+(q?'ไม่พบรายชื่อที่ค้นหา':'ยังไม่มีบุคลากรลงทะเบียน')+'</div>';
+  var a=(rm.page-1)*RM_PAGE,rs=l.slice(a,a+RM_PAGE),o='';
+  for(var i=1;i<=pages;i++)o+='<option value="'+i+'"'+(i===rm.page?' selected':'')+'>หน้า '+i+' / '+pages+'</option>';
+  return '<div class="list">'+rs.map(roleRowHtml).join('')+'</div>'
+   +'<div class="filters" style="margin-top:10px;align-items:center"><button class="btn sm" data-rm="prev"'+(rm.page<=1?' disabled':'')+'>‹ ก่อนหน้า</button>'
+   +'<select id="rm-page" aria-label="เลือกหน้า">'+o+'</select><button class="btn sm" data-rm="next"'+(rm.page>=pages?' disabled':'')+'>ถัดไป ›</button>'
+   +'<span class="hint">แสดง '+(a+1)+'–'+(a+rs.length)+' จาก '+n+' รายชื่อ</span></div>';
+}
+function rmRefresh(){var b=$('#rm-list');if(b)b.innerHTML=roleList()}
+document.addEventListener('input',function(e){if(e.target.id==='rm-q'){var rm=S.rm||(S.rm={q:'',page:1});rm.q=e.target.value;rm.page=1;rmRefresh()}});
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-rm]');if(!b)return;
+  var rm=S.rm||(S.rm={q:'',page:1});rm.page+=b.getAttribute('data-rm')==='next'?1:-1;rmRefresh();
+});
+
 /* ---------- วันลาพักผ่อน: เจ้าหน้าที่บุคคลเพิ่ม/ลดรายบุคคล ---------- */
 function vacItems(uid){return (S.vacadj&&S.vacadj[uid]&&S.vacadj[uid].items)||[]}
 function vacAdj(uid,fy){return vacItems(uid).reduce(function(t,x){return x.fy===fy?t+(+x.days||0):t},0)}
@@ -1352,6 +1376,7 @@ document.addEventListener('change',function(e){
   var el=e.target;
   if(el.id&&el.id.indexOf('rp-')===0){rpChange(el);return}
   if(el.id&&el.id.indexOf('vm-')===0){vacChange(el);return}
+  if(el.id==='rm-page'){(S.rm||(S.rm={q:'',page:1})).page=+el.value;rmRefresh();return}
   if(el.getAttribute&&el.getAttribute('data-act')==='headarea'){saveHeadArea(el.getAttribute('data-uid'),el.value);return}
   if(el.matches&&el.matches('[data-act="role"]')){saveRole(el.getAttribute('data-uid'),el.getAttribute('data-role'),el.checked);return}
   if(el.id==='fl-fy'){S.f.fy=el.value;$('#regTable').innerHTML=regTable()}

@@ -716,7 +716,7 @@ function viewMine(){
    +'<div class="quota" aria-label="ลาที่อนุญาตแล้วในปีงบประมาณ '+(fy+543)+'">'
    +TYPE_KEYS.map(function(k){return '<div class="q"><div class="l">ลา'+TYPES[k].label+' ปีงบฯ '+(fy+543)+'</div><div class="v">'+used[k].d+' วัน <span class="hint">('+used[k].n+' ครั้ง)</span></div></div>'}).join('')
    +'</div>'
-   +(mine.length?'<div class="list">'+mine.map(function(x){return itemHtml(x,false)}).join('')+'</div>'
+   +(mine.length?pgBox('mine',mine,function(rs){return rs.map(function(x){return itemHtml(x,false)}).join('')},function(h){return '<div class="list">'+h+'</div>'})
      :'<div class="empty">ยังไม่มีใบลา กด “ยื่นใบลาใหม่” เพื่อเริ่ม</div>');
 }
 function queueRows(stage){
@@ -729,8 +729,8 @@ function queueRows(stage){
 function viewQueue(stage){
   var q=queueRows(stage);var title={hr:'ตรวจสอบสถิติการลา',head:'ความเห็นหัวหน้างานหน่วยบริการ',dep:'ความเห็นรองผู้อำนวยการ',dir:'พิจารณาอนุญาต'}[stage];
   return needEditor()+'<div class="section"><h2>'+title+' ('+q.wait.length+')</h2><div style="height:10px"></div>'
-   +(q.wait.length?'<div class="list">'+q.wait.map(function(x){return itemHtml(x,true)}).join('')+'</div>':'<div class="empty">ไม่มีใบลาที่รอดำเนินการ</div>')+'</div>'
-   +(q.done.length?'<div class="section"><h3 style="margin-bottom:10px">ดำเนินการแล้วล่าสุด</h3><div class="list">'+q.done.map(function(x){return itemHtml(x,true)}).join('')+'</div></div>':'');
+   +(q.wait.length?pgBox('q-'+stage+'-wait',q.wait,function(rs){return rs.map(function(x){return itemHtml(x,true)}).join('')},function(h){return '<div class="list">'+h+'</div>'}):'<div class="empty">ไม่มีใบลาที่รอดำเนินการ</div>')+'</div>'
+   +(q.done.length?'<div class="section"><h3 style="margin-bottom:10px">ดำเนินการแล้วล่าสุด</h3>'+pgBox('q-'+stage+'-done',q.done,function(rs){return rs.map(function(x){return itemHtml(x,true)}).join('')},function(h){return '<div class="list">'+h+'</div>'})+'</div>':'');
 }
 function fyList(){
   var set={};set[curFY()]=1;rows().forEach(function(x){if(x.r.start)set[fyOf(x.r.start)]=1});
@@ -750,10 +750,10 @@ function filtered(){
 function regTable(){
   var list=filtered();
   if(!list.length)return '<div class="empty">ไม่พบรายการตามเงื่อนไข</div>';
-  var body=list.map(function(x){
+  var bodyFn=function(rs){return rs.map(function(x){
     var s=statusOf(x.a),r=x.r;
     return '<tr class="clk" data-act="open" data-uid="'+esc(x.uid)+'" data-id="'+esc(r.id)+'"><td>'+(fyOf(r.start)+543)+'</td><td>'+esc(r.name)+'</td><td>'+TYPES[r.type].label+'</td><td>'+thShort(r.start)+'</td><td>'+thShort(r.end)+'</td><td class="num">'+r.days+'</td><td><span class="chip '+ST_CLS[s]+'">'+ST_LABEL[s]+'</span></td></tr>';
-  }).join('');
+  }).join('')};
   /* per person summary of approved leave */
   var by={};
   list.forEach(function(x){
@@ -761,11 +761,9 @@ function regTable(){
     var k=x.uid;by[k]=by[k]||{name:x.r.name,sick:0,personal:0,maternity:0,vacation:0};by[k][x.r.type]+=x.r.days||0;
   });
   var sum=Object.keys(by).map(function(k){return by[k]}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'th')});
-  return '<div class="tbl-wrap"><table class="t"><thead><tr><th>ปีงบฯ</th><th>ชื่อ</th><th>ประเภท</th><th>ตั้งแต่</th><th>ถึง</th><th class="num">วัน</th><th>สถานะ</th></tr></thead><tbody>'+body+'</tbody></table></div>'
+  return pgBox('reg',list,bodyFn,function(h){return '<div class="tbl-wrap"><table class="t"><thead><tr><th>ปีงบฯ</th><th>ชื่อ</th><th>ประเภท</th><th>ตั้งแต่</th><th>ถึง</th><th class="num">วัน</th><th>สถานะ</th></tr></thead><tbody>'+h+'</tbody></table></div>'})
    +'<h3 style="margin:18px 0 8px">สรุปวันลาที่อนุญาตแล้วรายบุคคล (ตามเงื่อนไขที่เลือก)</h3>'
-   +(sum.length?'<div class="tbl-wrap"><table class="t"><thead><tr><th>ชื่อ</th><th class="num">ป่วย</th><th class="num">กิจส่วนตัว</th><th class="num">คลอดบุตร</th><th class="num">พักผ่อน</th><th class="num">รวม (วัน)</th></tr></thead><tbody>'
-      +sum.map(function(p){return '<tr><td>'+esc(p.name)+'</td><td class="num">'+p.sick+'</td><td class="num">'+p.personal+'</td><td class="num">'+p.maternity+'</td><td class="num">'+p.vacation+'</td><td class="num">'+(p.sick+p.personal+p.maternity+p.vacation)+'</td></tr>'}).join('')
-      +'</tbody></table></div>':'<div class="empty">ยังไม่มีใบลาที่อนุญาตตามเงื่อนไขนี้</div>');
+   +(sum.length?pgBox('regsum',sum,function(rs){return rs.map(function(p){return '<tr><td>'+esc(p.name)+'</td><td class="num">'+p.sick+'</td><td class="num">'+p.personal+'</td><td class="num">'+p.maternity+'</td><td class="num">'+p.vacation+'</td><td class="num">'+(p.sick+p.personal+p.maternity+p.vacation)+'</td></tr>'}).join('')},function(h){return '<div class="tbl-wrap"><table class="t"><thead><tr><th>ชื่อ</th><th class="num">ป่วย</th><th class="num">กิจส่วนตัว</th><th class="num">คลอดบุตร</th><th class="num">พักผ่อน</th><th class="num">รวม (วัน)</th></tr></thead><tbody>'+h+'</tbody></table></div>'}):'<div class="empty">ยังไม่มีใบลาที่อนุญาตตามเงื่อนไขนี้</div>');
 }
 function viewHr(){
   var f=S.f;
@@ -791,9 +789,7 @@ function viewAdmin(){
    +'<div class="actions"><button class="btn primary" data-act="savecfg"'+(canCfg?'':' disabled')+'>บันทึกข้อมูลหน่วยงาน</button></div></div></div>'
    +'<div class="section"><h2>วันหยุด (ไม่นับเป็นวันทำการ)</h2><p class="muted small">ระบบนับวันลาโดยตัดเสาร์–อาทิตย์และวันที่ระบุไว้นี้ ตรวจสอบวันหยุดตามประกาศของทางราชการและเพิ่มวันหยุดทางพุทธศาสนาที่เปลี่ยนไปทุกปี</p>'
    +'<div class="inl" style="margin-bottom:10px"><label class="lbl">วันที่<input id="h-d" type="date"></label><label class="lbl">ชื่อวันหยุด<input id="h-n"></label><button class="btn" data-act="addhol"'+(canCfg?'':' disabled')+'>เพิ่มวันหยุด</button></div>'
-   +(hol.length?'<div class="tbl-wrap"><table class="t"><thead><tr><th>วันที่</th><th>วันหยุด</th><th></th></tr></thead><tbody>'
-      +hol.map(function(h){return '<tr><td>'+esc(thLong(h.d))+'</td><td>'+esc(h.n)+'</td><td><button class="btn sm danger" data-act="delhol" data-d="'+esc(h.d)+'"'+(canCfg?'':' disabled')+'>ลบ</button></td></tr>'}).join('')
-      +'</tbody></table></div>':'<div class="empty">ยังไม่มีวันหยุดในระบบ</div>')+'</div>';
+   +(hol.length?pgBox('hol',hol,function(rs){return rs.map(function(h){return '<tr><td>'+esc(thLong(h.d))+'</td><td>'+esc(h.n)+'</td><td><button class="btn sm danger" data-act="delhol" data-d="'+esc(h.d)+'"'+(canCfg?'':' disabled')+'>ลบ</button></td></tr>'}).join('')},function(h){return '<div class="tbl-wrap"><table class="t"><thead><tr><th>วันที่</th><th>วันหยุด</th><th></th></tr></thead><tbody>'+h+'</tbody></table></div>'}):'<div class="empty">ยังไม่มีวันหยุดในระบบ</div>')+'</div>';
 }
 function viewProfile(){
   var p=S.profile||{};
@@ -1074,6 +1070,42 @@ async function exportXlsx(btn){
   btn.disabled=false;
 }
 
+/* ---------- ตัวแบ่งหน้ากลาง (รายการยาว): ครั้งละ 5 รายการ เลือกหน้าแบบดรอปดาวน์ และเลือกจำนวนต่อหน้าได้ ---------- */
+var PG={},PGR={};
+function pgState(k){return PG[k]||(PG[k]={page:1,size:5})}
+function pgReset(){for(var i=0;i<arguments.length;i++)if(PG[arguments[i]])PG[arguments[i]].page=1}
+function pgBar(k,st,n,pages,a,cnt){
+  if(n<=5)return '';
+  var o='',z='';
+  for(var i=1;i<=pages;i++)o+='<option value="'+i+'"'+(i===st.page?' selected':'')+'>หน้า '+i+' / '+pages+'</option>';
+  [5,10,20,50].forEach(function(v){z+='<option value="'+v+'"'+(v===st.size?' selected':'')+'>'+v+' รายการ/หน้า</option>'});
+  return '<div class="filters" style="margin-top:10px;align-items:center"><button class="btn sm" data-pg="prev" data-key="'+k+'"'+(st.page<=1?' disabled':'')+'>‹ ก่อนหน้า</button>'
+   +'<select data-pgsel="page" data-key="'+k+'" aria-label="เลือกหน้า">'+o+'</select><button class="btn sm" data-pg="next" data-key="'+k+'"'+(st.page>=pages?' disabled':'')+'>ถัดไป ›</button>'
+   +'<select data-pgsel="size" data-key="'+k+'" aria-label="จำนวนต่อหน้า">'+z+'</select><span class="hint">แสดง '+(a+1)+'–'+(a+cnt)+' จาก '+n+' รายการ</span></div>';
+}
+function pgBox(k,list,rowFn,wrapFn){
+  function inner(){
+    var st=pgState(k),n=list.length,pages=Math.max(1,Math.ceil(n/st.size));
+    if(st.page>pages)st.page=pages;if(st.page<1)st.page=1;
+    var a=(st.page-1)*st.size,rs=list.slice(a,a+st.size),h=rowFn(rs);
+    return (wrapFn?wrapFn(h):h)+pgBar(k,st,n,pages,a,rs.length);
+  }
+  PGR[k]=inner;
+  return '<div data-pgbox="'+k+'">'+inner()+'</div>';
+}
+function pgRefresh(k){var b=document.querySelector('[data-pgbox="'+k+'"]');if(b&&PGR[k])b.innerHTML=PGR[k]()}
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-pg]');if(!b)return;
+  var k=b.getAttribute('data-key');pgState(k).page+=b.getAttribute('data-pg')==='next'?1:-1;pgRefresh(k);
+});
+document.addEventListener('change',function(e){
+  var t=e.target,m=t.getAttribute&&t.getAttribute('data-pgsel');if(!m)return;
+  var k=t.getAttribute('data-key'),st=pgState(k);
+  if(m==='page')st.page=+t.value;
+  else{st.size=+t.value;st.page=1}
+  pgRefresh(k);
+});
+
 /* ---------- บุคลากรและบทบาท: ค้นหา + แบ่งหน้าครั้งละ 5 คน ---------- */
 var RM_PAGE=5;
 function roleRowHtml(s){
@@ -1122,14 +1154,13 @@ function vacInner(){
    +'<label>จำนวนวัน<input type="number" id="vm-days" min="0.5" step="0.5" value="'+esc(v.days)+'"></label></div>'
    +'<label>เหตุผล/หมายเหตุ (เช่น วันลาสะสมยกมา)<input id="vm-note" value="'+esc(v.note)+'"></label>'
    +'<div class="actions"><button class="btn primary" data-act="vacsave">บันทึกการปรับ</button></div></div>'
-   +(items.length?'<div class="tbl-wrap"><table class="t"><thead><tr><th>วันที่บันทึก</th><th class="num">ปรับ (วัน)</th><th>เหตุผล</th><th>โดย</th></tr></thead><tbody>'
-     +items.map(function(x){return '<tr><td>'+esc(thShort(String(x.at||'').slice(0,10)))+'</td><td class="num">'+(x.days>0?'+':'')+x.days+'</td><td>'+esc(x.note||'')+'</td><td>'+esc(x.byName||'')+'</td></tr>'}).join('')+'</tbody></table></div>'
-     :'<div class="empty">ยังไม่มีรายการปรับของปีนี้</div>');
+   +(items.length?pgBox('vachist',items,function(rs){return rs.map(function(x){return '<tr><td>'+esc(thShort(String(x.at||'').slice(0,10)))+'</td><td class="num">'+(x.days>0?'+':'')+x.days+'</td><td>'+esc(x.note||'')+'</td><td>'+esc(x.byName||'')+'</td></tr>'}).join('')},function(h){return '<div class="tbl-wrap"><table class="t"><thead><tr><th>วันที่บันทึก</th><th class="num">ปรับ (วัน)</th><th>เหตุผล</th><th>โดย</th></tr></thead><tbody>'+h+'</tbody></table></div>'}):'<div class="empty">ยังไม่มีรายการปรับของปีนี้</div>');
 }
 function vacBox(){return '<div class="section"><div class="sh"><h2>เพิ่ม/ลดวันลาพักผ่อนรายบุคคล</h2></div><div id="vmBox">'+vacInner()+'</div></div>'}
 function vacChange(el){
   if(el.id==='vm-days'||el.id==='vm-note')return;
   var v=vacState();
+  if(el.id==='vm-user'||el.id==='vm-fy')pgReset('vachist');
   if(el.id==='vm-user')v.uid=el.value;
   if(el.id==='vm-fy')v.fy=+el.value;
   if(el.id==='vm-sign')v.sign=el.value;
@@ -1178,9 +1209,9 @@ function subTl(r,li){
 }
 function viewSubs(){
   var l=(S.subTasks||[]).slice().sort(function(a,b){return (sigOf(a.req,S.uid)?1:0)-(sigOf(b.req,S.uid)?1:0)||String(b.req.createdAt).localeCompare(String(a.req.createdAt))});
-  return '<div class="sh section"><h2>ขอให้ลงนามผู้ปฏิบัติหน้าที่แทน/รับมอบงาน</h2></div>'+(l.length?'<div class="list">'+l.map(function(t){
+  return '<div class="sh section"><h2>ขอให้ลงนามผู้ปฏิบัติหน้าที่แทน/รับมอบงาน</h2></div>'+(l.length?pgBox('subs',l,function(rs){return rs.map(function(t){
     var r=t.req,g=sigOf(r,S.uid),lab=g==='ok'?'ลงนามแล้ว':g==='declined'?'ปฏิเสธแล้ว':'รอคุณลงนาม',cls=g==='ok'?'ok':g==='declined'?'bad':'wait';
-    return '<button class="item" data-act="opensub" data-id="'+esc(t.id)+'"><span class="i-top"><b>'+esc(r.name)+'</b><span class="chip '+cls+'">'+lab+'</span></span><span class="i-sub">'+TYPES[r.type].label+' · '+thShort(r.start)+' – '+thShort(r.end)+' · '+r.days+' วัน</span></button>'}).join('')+'</div>'
+    return '<button class="item" data-act="opensub" data-id="'+esc(t.id)+'"><span class="i-top"><b>'+esc(r.name)+'</b><span class="chip '+cls+'">'+lab+'</span></span><span class="i-sub">'+TYPES[r.type].label+' · '+thShort(r.start)+' – '+thShort(r.end)+' · '+r.days+' วัน</span></button>'}).join('')},function(h){return '<div class="list">'+h+'</div>'})
     :'<div class="empty">ยังไม่มีใบลาที่ขอให้คุณลงนาม</div>');
 }
 function openSub(id){
@@ -1379,11 +1410,11 @@ document.addEventListener('change',function(e){
   if(el.id==='rm-page'){(S.rm||(S.rm={q:'',page:1})).page=+el.value;rmRefresh();return}
   if(el.getAttribute&&el.getAttribute('data-act')==='headarea'){saveHeadArea(el.getAttribute('data-uid'),el.value);return}
   if(el.matches&&el.matches('[data-act="role"]')){saveRole(el.getAttribute('data-uid'),el.getAttribute('data-role'),el.checked);return}
-  if(el.id==='fl-fy'){S.f.fy=el.value;$('#regTable').innerHTML=regTable()}
-  if(el.id==='fl-type'){S.f.type=el.value;$('#regTable').innerHTML=regTable()}
-  if(el.id==='fl-st'){S.f.status=el.value;$('#regTable').innerHTML=regTable()}
+  if(el.id==='fl-fy'){S.f.fy=el.value;pgReset('reg','regsum');$('#regTable').innerHTML=regTable()}
+  if(el.id==='fl-type'){S.f.type=el.value;pgReset('reg','regsum');$('#regTable').innerHTML=regTable()}
+  if(el.id==='fl-st'){S.f.status=el.value;pgReset('reg','regsum');$('#regTable').innerHTML=regTable()}
 });
-document.addEventListener('input',function(e){if(e.target.id==='fl-q'){S.f.q=e.target.value;$('#regTable').innerHTML=regTable()}});
+document.addEventListener('input',function(e){if(e.target.id==='fl-q'){S.f.q=e.target.value;pgReset('reg','regsum');$('#regTable').innerHTML=regTable()}});
 
 /* ---------- boot ---------- */
 render();

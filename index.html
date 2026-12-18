@@ -230,6 +230,8 @@ label{font-weight:600}
 .lg-side{background:linear-gradient(155deg,#1f6fe5 0%,#2b9fe0 55%,#12b5a5 100%)}
 .login{background:#e8f4ff}
 .lg-card{border:1.5px solid var(--line)}
+.sigprev{width:230px;border:1.5px dashed var(--line);border-radius:10px;padding:4px;background:#fff}.sigprev svg{width:100%;height:auto;display:block}
+.cfgrow{display:grid;grid-template-columns:2fr 1.4fr 2fr;gap:8px;align-items:end}.cfgrow.two{grid-template-columns:2fr 2fr}@media (max-width:700px){.cfgrow,.cfgrow.two{grid-template-columns:1fr}}
 </style>
 
 
@@ -611,6 +613,24 @@ $('#paperCss').textContent=FONT_CSS+PAPER_CSS;
 
 function U(v,w){return v?'<span class="u">'+esc(v)+'</span>':'<span class="u" style="min-width:'+(w||70)+'px">&nbsp;</span>'}
 function CB(on){return '<span class="cb'+(on?' on':'')+'"></span>'}
+function pickPerson(cfg,role,uid){
+  var l=role==='dep'?(cfg.deputies||[]):role==='head'?(cfg.heads||[]):[];
+  for(var i=0;i<l.length;i++)if(l[i]&&l[i].uid&&l[i].uid===uid&&l[i].name)return l[i];
+  return null;
+}
+/* ชื่อใต้ช่องลงนาม: ลงนามแล้ว = ชื่อที่ตั้งไว้ของผู้ลงนาม (จับคู่ด้วยบัญชี) ไม่มีก็ใช้ชื่อที่กรอกตอนลงนาม; ยังไม่ลงนาม = แสดงเฉพาะที่ระบุได้แน่ชัด */
+function printName(cfg,role,rec,r){
+  cfg=cfg||{};
+  if(rec){var p=pickPerson(cfg,role,rec.by);return p?p.name:(rec.name||'')}
+  if(role==='dir')return cfg.directorName||'';
+  if(role==='head'){var h=pickPerson(cfg,'head',r&&r.headUid);return h?h.name:((r&&r.headName)||'')}
+  if(role==='dep'){var l=(cfg.deputies||[]).filter(function(x){return x&&x.name});return l.length===1?l[0].name:(l.length?'':(cfg.deputyName||''))}
+  return '';
+}
+function printPos(cfg,role,rec,def){
+  if(role==='dep'&&rec){var p=pickPerson(cfg||{},'dep',rec.by);if(p&&p.unit)return 'รองผู้อำนวยการ'+(/^ฝ่าย/.test(p.unit)?'':'ฝ่าย')+p.unit}
+  return def;
+}
 function sgn(sig,name,posLine,label,dateIso,tail,noPre){
   return '<div class="sg"><div class="ln">'+sigSvg(sig)+'</div>'
    +'<div>'+(label?esc(label)+' ':'')+'('+(name?esc(name):'....................................')+')'+(tail?' '+esc(tail):'')+'</div>'
@@ -650,15 +670,15 @@ function paperHtml(r,a,st,cfg){
    +'</div>'
    +'<div><b>ความเห็นของรองผู้อำนวยการ/หัวหน้างานหน่วยบริการ</b>'
     +'<div class="sm">'+(head&&head.note?U(head.note,260):U('',260))+'</div>'
-    +sgn(head&&head.sig,head?head.name:'',head?(head.position||''):'','ลงชื่อ',head&&head.at?head.at.slice(0,10):'')
+    +sgn(head&&head.sig,printName(cfg,'head',head,r),head?(head.position||''):'','ลงชื่อ',head&&head.at?head.at.slice(0,10):'')
    +'</div>'
    +'<div><div class="sm">'+CB(dep&&dep.decision==='agree')+'เห็นควรอนุญาต '+CB(dep&&dep.decision==='disagree')+'ไม่เห็นควรอนุญาต</div>'
     +'<div class="sm">'+(dep&&dep.note?U(dep.note,200):U('',200))+'</div>'
-    +sgn(dep&&dep.sig,dep?dep.name:(con?'':(cfg.deputyName||'')),DEPUTY_POS,'ลงชื่อ',dep&&dep.at?dep.at.slice(0,10):'',null,true)
+    +sgn(dep&&dep.sig,con?'':printName(cfg,'dep',dep,r),printPos(cfg,'dep',dep,DEPUTY_POS),'ลงชื่อ',dep&&dep.at?dep.at.slice(0,10):'',null,true)
    +'</div>'
    +'<div><div class="sm">'+CB(dir&&dir.decision==='approve')+'อนุญาต '+CB(dir&&dir.decision==='reject')+'ไม่อนุญาต</div>'
     +'<div class="sm">'+(dir&&dir.note?U(dir.note,200):U('',200))+'</div>'
-    +sgn(dir&&dir.sig,dir?dir.name:(con?(cfg.deputyName||''):(cfg.directorName||'')),con?DEPUTY_POS:DIRECTOR_POS,'ลงชื่อ',dir&&dir.at?dir.at.slice(0,10):'',null,true)
+    +sgn(dir&&dir.sig,printName(cfg,con?'dep':'dir',dir,r),con?printPos(cfg,'dep',dir,DEPUTY_POS):DIRECTOR_POS,'ลงชื่อ',dir&&dir.at?dir.at.slice(0,10):'',null,true)
    +'</div>'
   +'</div></div>'+(r.type==='vacation'&&r.handover&&r.handover.rows&&r.handover.rows.length?handoverHtml(r,a,cfg):'');
 }
@@ -784,7 +804,8 @@ function viewAdmin(){
    +'<div class="filters"><input id="rm-q" type="search" placeholder="ค้นหาชื่อหรือตำแหน่ง (ครูหลายร้อยคน พิมพ์ค้นหาได้)" value="'+esc((S.rm&&S.rm.q)||'')+'" aria-label="ค้นหาบุคลากร"></div><div id="rm-list">'+roleList()+'</div></div>'
    +((S.isOwner||has('hr'))?__usersHtml():'')+'<div class="section"><h2>ข้อมูลหน่วยงานบนใบลา</h2><div class="form" style="max-width:640px">'
    +'<label>ชื่อหน่วยงาน<input id="c-org" value="'+esc(org())+'"></label>'
-   +'<div class="row2"><label>ชื่อผู้อำนวยการ (พิมพ์ก่อนลงนาม)<input id="c-dir" value="'+esc(S.cfg.directorName||'')+'"></label><label>ชื่อรองผู้อำนวยการ (พิมพ์ก่อนลงนาม)<input id="c-dep" value="'+esc(S.cfg.deputyName||'')+'"></label></div>'
+   +'<h3 style="margin:8px 0 2px">ผู้ลงนามบนใบลา</h3><p class="hint">พิมพ์ชื่อ (พร้อมคำนำหน้า) ที่จะแสดงใต้ช่องลงนาม และเลือกบัญชีของผู้นั้นเพื่อให้ระบบดึงลายเซ็นจากโปรไฟล์มาใช้เมื่อกดอนุมัติ ส่วนการส่งต่อยังใช้ตามบทบาทเดิม</p>'
+   +signerRows(canCfg)
    +'<label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="c-all"'+(S.cfg.ownerAll!==false?' checked':'')+(S.isOwner?'':' disabled')+' style="width:20px;height:20px;min-height:0;flex:none"><span>ผู้ดูแลระบบทำหน้าที่ได้ทุกบทบาท รวมถึงลงนามใบลาของตนเอง (โหมดทดสอบ ปิดได้เมื่อเริ่มใช้งานจริง)</span></label>'
    +'<div class="actions"><button class="btn primary" data-act="savecfg"'+(canCfg?'':' disabled')+'>บันทึกข้อมูลหน่วยงาน</button></div></div></div>'
    +'<div class="section"><h2>วันหยุด (ไม่นับเป็นวันทำการ)</h2><p class="muted small">ระบบนับวันลาโดยตัดเสาร์–อาทิตย์และวันที่ระบุไว้นี้ ตรวจสอบวันหยุดตามประกาศของทางราชการและเพิ่มวันหยุดทางพุทธศาสนาที่เปลี่ยนไปทุกปี</p>'
@@ -968,8 +989,7 @@ function actionHtml(x,s){
   if(!S.canEdit)return '<div class="act">'+needEditor()+'</div>';
   if(x.uid===S.uid&&!ownerAll())return '<div class="act"><div class="notice info">ไม่สามารถลงนามใบลาของตนเองได้</div></div>';
   var hasSaved=!!(S.profile&&S.profile.sig);
-  var defName=stage==='dep'?(S.cfg.deputyName||''):stage==='dir'?(S.cfg.directorName||''):'';
-  defName=defName||(S.profile&&S.profile.name)||'';
+  var defName=defSignName(stage);
   var opts={hr:[['ok','ข้อมูลและสถิติถูกต้อง ส่งต่อ'],['return','ส่งกลับให้ผู้ยื่นแก้ไข']],head:null,dep:(x.r.empType==='contract'?[['approve','อนุญาต'],['reject','ไม่อนุญาต']]:[['agree','เห็นควรอนุญาต'],['disagree','ไม่เห็นควรอนุญาต']]),dir:[['approve','อนุญาต'],['reject','ไม่อนุญาต']]}[stage];
   var ttl={hr:'ผลการตรวจสอบ',head:'ความเห็นของหัวหน้างานหน่วยบริการ',dep:(x.r.empType==='contract'?'คำสั่งรองผู้อำนวยการ (จ้างเหมาบริการ ใบลาสิ้นสุดที่รองผู้อำนวยการ)':'ความเห็นรองผู้อำนวยการ'),dir:'คำสั่ง'}[stage];
   return '<div class="act"><h3 style="margin-bottom:10px">'+ttl+'</h3><div class="form">'
@@ -977,8 +997,31 @@ function actionHtml(x,s){
    +'<label>'+(stage==='head'?'ความเห็น <span class="hint">(จำเป็น)</span>':'หมายเหตุ'+(stage==='hr'?' <span class="hint">(จำเป็นเมื่อส่งกลับ)</span>':' <span class="hint">(ถ้ามี)</span>'))+'<textarea id="a-note" rows="2"></textarea></label>'
    +'<label>ชื่อผู้ลงนาม <span class="hint">(พิมพ์หรือแก้ไขได้)</span><input id="a-name" value="'+esc(defName)+'"></label>'
    +((stage==='hr'||stage==='head')?'<label>ตำแหน่ง<input id="a-pos" value="'+esc((S.profile&&S.profile.position)||'')+'"></label>':'')
-   +'<div class="lbl">ลายเซ็น <span class="hint">'+(hasSaved?'เซ็นในกรอบนี้ได้เลย ถ้าไม่เซ็น ระบบใช้ลายเซ็นที่บันทึกไว้ในโปรไฟล์':'เซ็นในกรอบนี้ด้วยนิ้วหรือเมาส์')+'</span><canvas class="sigpad" id="a-pad" aria-label="พื้นที่เซ็นชื่อ"></canvas><button type="button" class="btn sm ghost" data-act="clearstage" style="align-self:flex-start">ล้าง</button></div>'
+   +'<div class="lbl">ลายเซ็น <span class="hint">'+(hasSaved?'ระบบดึงลายเซ็นจากโปรไฟล์ของคุณมาใช้อัตโนมัติ (ถ้าต้องการเปลี่ยนเฉพาะครั้งนี้ ให้เซ็นใหม่ในกรอบด้านล่าง)':'เซ็นในกรอบนี้ด้วยนิ้วหรือเมาส์')+'</span>'+(hasSaved?'<div class="sigprev">'+sigSvg(S.profile.sig)+'</div>':'')+'<canvas class="sigpad" id="a-pad" aria-label="พื้นที่เซ็นชื่อ"></canvas><button type="button" class="btn sm ghost" data-act="clearstage" style="align-self:flex-start">ล้าง</button></div>'
    +'<div class="actions"><button class="btn primary" data-act="stage" data-stage="'+stage+'" data-uid="'+esc(x.uid)+'" data-id="'+esc(x.r.id)+'">ลงนามและบันทึก</button></div></div></div>';
+}
+function acctOpts(sel){return '<option value="">— ไม่ผูกบัญชี —</option>'+(S.dir||[]).map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===sel?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')}
+function signerRows(can){
+  var c=S.cfg||{},dis=can?'':' disabled',h='';
+  var deps=(c.deputies||[]).slice(0,4);while(deps.length<4)deps.push({});
+  if(!deps.some(function(x){return x&&x.name})&&c.deputyName)deps[0]={name:c.deputyName};
+  var hds=(c.heads||[]).slice(0,2);while(hds.length<2)hds.push({});
+  h+='<div class="cfgrow two"><label>ผู้อำนวยการ<input id="c-dir" value="'+esc(c.directorName||'')+'"'+dis+'></label><label>บัญชีของผู้อำนวยการ<select id="c-dira" data-fill="c-dir"'+dis+'>'+acctOpts(c.directorUid)+'</select></label></div>';
+  deps.forEach(function(x,i){h+='<div class="cfgrow"><label>รองผู้อำนวยการ '+(i+1)+'<input id="c-dep'+i+'" value="'+esc(x.name||'')+'"'+dis+'></label><label>ฝ่าย (เช่น บริหารวิชาการ)<input id="c-depu'+i+'" value="'+esc(x.unit||'')+'"'+dis+'></label><label>บัญชี<select id="c-depa'+i+'" data-fill="c-dep'+i+'"'+dis+'>'+acctOpts(x.uid)+'</select></label></div>'});
+  hds.forEach(function(x,i){h+='<div class="cfgrow two"><label>หัวหน้างาน '+(i+1)+'<input id="c-hd'+i+'" value="'+esc(x.name||'')+'"'+dis+'></label><label>บัญชี<select id="c-hda'+i+'" data-fill="c-hd'+i+'"'+dis+'>'+acctOpts(x.uid)+'</select></label></div>'});
+  return h;
+}
+function collectSigners(){
+  var deps=[0,1,2,3].map(function(i){return {name:$('#c-dep'+i).value.trim(),unit:$('#c-depu'+i).value.trim(),uid:$('#c-depa'+i).value}}).filter(function(x){return x.name||x.uid});
+  var hds=[0,1].map(function(i){return {name:$('#c-hd'+i).value.trim(),uid:$('#c-hda'+i).value}}).filter(function(x){return x.name||x.uid});
+  return {deputies:deps,heads:hds,directorUid:$('#c-dira').value,deputyName:(deps[0]&&deps[0].name)||''};
+}
+function defSignName(stage){
+  var c=S.cfg||{},p=pickPerson(c,stage,S.uid);
+  if(p)return p.name;
+  if(stage==='dir'&&c.directorName&&(!c.directorUid||c.directorUid===S.uid))return c.directorName;
+  if(stage==='dep'&&c.deputyName&&!(c.deputies||[]).some(function(x){return x&&x.name}))return c.deputyName;
+  return (S.profile&&S.profile.name)||'';
 }
 function openDetail(uid,id){
   var x=rows().filter(function(y){return y.uid===uid&&y.r.id===id})[0];
@@ -1268,9 +1311,9 @@ function handoverHtml(r,a,cfg){
    +'<div class="sm" style="text-align:right;margin-right:60px">ขอแสดงความนับถือ</div>'
    +sgn(r.sig,r.name,r.position||'','(ลงชื่อ)')
    +'<div class="g2"><div><b>ความเห็นของรองผู้อำนวยการฝ่าย/หัวหน้างานหน่วยบริการ</b><div class="sm">'+(head&&head.note?U(head.note,260):U('',260))+'</div>'
-   +sgn(head&&head.sig,head?head.name:(r.headName||''),head?(head.position||''):'','ลงชื่อ',head&&head.at?head.at.slice(0,10):'')+'</div>'
+   +sgn(head&&head.sig,printName(cfg,'head',head,r),head?(head.position||''):'','ลงชื่อ',head&&head.at?head.at.slice(0,10):'')+'</div>'
    +'<div><b>ความเห็นของรองผู้อำนวยการฝ่ายบริหารวิชาการ</b><div class="sm">'+(dep&&dep.note?U(dep.note,260):U('',260))+'</div>'
-   +sgn(dep&&dep.sig,dep?dep.name:(cfg.deputyName||''),DEPUTY_POS,'ลงชื่อ',dep&&dep.at?dep.at.slice(0,10):'',null,true)+'</div></div>'
+   +sgn(dep&&dep.sig,printName(cfg,'dep',dep,r),printPos(cfg,'dep',dep,DEPUTY_POS),'ลงชื่อ',dep&&dep.at?dep.at.slice(0,10):'',null,true)+'</div></div>'
    +'</div>';
 }
 
@@ -1394,7 +1437,7 @@ document.addEventListener('click',function(e){
   if(a==='resign'){$('#p-padwrap').hidden=false;el.hidden=true;return}
   if(a==='clearpad'){var cv=$('#p-pad');if(cv&&cv.clearPad)cv.clearPad();return}
   if(a==='saveprofile'){saveProfile();return}
-  if(a==='savecfg'){saveCfgField({orgName:$('#c-org').value.trim()||DEFAULT_ORG,directorName:$('#c-dir').value.trim(),deputyName:$('#c-dep').value.trim(),ownerAll:$('#c-all').checked});return}
+  if(a==='savecfg'){saveCfgField(Object.assign({orgName:$('#c-org').value.trim()||DEFAULT_ORG,directorName:$('#c-dir').value.trim(),ownerAll:$('#c-all').checked},collectSigners()));return}
   if(a==='clearsub'){var c2=$('#f-pad');if(c2&&c2.clearPad)c2.clearPad();return}
   if(a==='clearstage'){var c3=$('#a-pad');if(c3&&c3.clearPad)c3.clearPad();return}
   if(a==='addhol'){
@@ -1405,6 +1448,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('change',function(e){
   var el=e.target;
+  if(el.getAttribute&&el.getAttribute('data-fill')){var ft=$('#'+el.getAttribute('data-fill'));if(ft&&!ft.value.trim()&&el.value){var fd=(S.dir||[]).filter(function(x){return x.id===el.value})[0];if(fd)ft.value=fd.name}return}
   if(el.id&&el.id.indexOf('rp-')===0){rpChange(el);return}
   if(el.id&&el.id.indexOf('vm-')===0){vacChange(el);return}
   if(el.id==='rm-page'){(S.rm||(S.rm={q:'',page:1})).page=+el.value;rmRefresh();return}

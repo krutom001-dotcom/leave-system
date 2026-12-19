@@ -221,6 +221,7 @@ label{font-weight:600}
 .item{border:1.5px solid var(--line);border-left:6px solid var(--accent);padding:14px 16px}
 .item:hover{border-color:var(--accent);background:#f3f9ff}
 .chip{font-size:.92rem;font-weight:700;padding:3px 12px}
+.chip.cx{background:#e5e7eb;color:#475569}
 .q{background:linear-gradient(135deg,#fff,#eaf5ff);border:1.5px solid var(--line);border-left:6px solid var(--brass)}
 .q .v{font-size:1.7rem;color:var(--accent)}
 .notice{background:var(--warn-bg);border:1.5px solid #f2cf72;color:var(--ink);border-radius:12px}
@@ -430,6 +431,7 @@ function modal(html){
   document.body.appendChild(m);return m;
 }
 function closeModal(){var m=document.getElementById('um-modal');if(m)m.remove()}
+window.__modal=modal;window.__closeModal=closeModal;
 function credCard(title,username,pin,name){
   var txt='ระบบลาออนไลน์\nชื่อ: '+name+'\nชื่อผู้ใช้: '+username+'\nPIN: '+pin+'\nเข้าสู่ระบบที่: '+location.href.split('#')[0];
   var m=modal('<h3>'+esc(title)+'</h3><div class="notice info" style="font-size:1.1rem"><div>ชื่อ: <b>'+esc(name)+'</b></div><div>ชื่อผู้ใช้: <b>'+esc(username)+'</b></div><div>PIN: <b style="font-size:1.5rem;letter-spacing:.12em">'+esc(pin)+'</b></div></div>'
@@ -528,8 +530,8 @@ var TYPE_KEYS=['sick','personal','maternity','vacation'];var VAC_ENT=10;var EMP=
 var DEFAULT_ORG='ศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา';
 var DIRECTOR_POS='ผู้อำนวยการศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา';
 var DEPUTY_POS='รองผู้อำนวยการศูนย์การศึกษาพิเศษ เขตการศึกษา ๑๑ จังหวัดนครราชสีมา';
-var ST_LABEL={wait_sub:'รอผู้ปฏิบัติหน้าที่แทนลงนาม',sub_declined:'ผู้ปฏิบัติหน้าที่แทนปฏิเสธ',wait_hr:'รอเจ้าหน้าที่บุคคลตรวจสอบ',wait_head:'รอความเห็นหัวหน้างาน',wait_dep:'รอรองผู้อำนวยการพิจารณา',wait_dir:'รอผู้อำนวยการพิจารณา',approved:'อนุญาตแล้ว',rejected:'ไม่อนุญาต',returned:'ส่งกลับให้แก้ไข'};
-var ST_CLS={wait_sub:'wait',sub_declined:'bad',wait_hr:'wait',wait_head:'wait',wait_dep:'wait',wait_dir:'wait',approved:'ok',rejected:'bad',returned:'bad'};
+var ST_LABEL={cancelled:'ยกเลิกแล้ว',wait_sub:'รอผู้ปฏิบัติหน้าที่แทนลงนาม',sub_declined:'ผู้ปฏิบัติหน้าที่แทนปฏิเสธ',wait_hr:'รอเจ้าหน้าที่บุคคลตรวจสอบ',wait_head:'รอความเห็นหัวหน้างาน',wait_dep:'รอรองผู้อำนวยการพิจารณา',wait_dir:'รอผู้อำนวยการพิจารณา',approved:'อนุญาตแล้ว',rejected:'ไม่อนุญาต',returned:'ส่งกลับให้แก้ไข'};
+var ST_CLS={cancelled:'cx',wait_sub:'wait',sub_declined:'bad',wait_hr:'wait',wait_head:'wait',wait_dep:'wait',wait_dir:'wait',approved:'ok',rejected:'bad',returned:'bad'};
 var ROLE_LABEL={hr:'เจ้าหน้าที่บุคคล',head:'หัวหน้า/รองฯ (ให้ความเห็น)',dep:'รองผู้อำนวยการ',dir:'ผู้อำนวยการ'};
 
 /* ---------- state ---------- */
@@ -544,6 +546,7 @@ function has(r){return S.myRoles.indexOf(r)>=0||ownerAll()}
 /* ---------- domain ---------- */
 function statusOf(a){
   a=a||{};
+  if(a._cx)return 'cancelled';
   if(a._sig==='declined')return 'sub_declined';
   if(a._sig==='wait')return 'wait_sub';
   if(a.hr&&a.hr.decision==='return')return 'returned';
@@ -710,7 +713,7 @@ function steps(a,r){
     else if(s==='sub_declined'&&l==='ผู้แทน')c='bad';
     else if(s==='rejected'&&i===lab.length-1)c='bad';
     else if(done[i])c='done';
-    else if(!now&&s!=='returned'&&s!=='rejected'&&s!=='sub_declined'){c='now';now=true}
+    else if(!now&&s!=='returned'&&s!=='rejected'&&s!=='sub_declined'&&s!=='cancelled'){c='now';now=true}
     return '<span class="stp '+c+'"><i></i>'+l+'</span>';
   }).join('')+'</span>';
 }
@@ -924,7 +927,7 @@ function openComposer(pre){
     var warn='';
     if(r.start&&r.end&&r.end<r.start)warn='วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มลา';
     else{
-      var ov=S.myReqs.filter(function(q){var s=statusOf(withSig(S.myAppr[q.id],q));return s!=='rejected'&&s!=='returned'&&s!=='sub_declined'&&q.start<=r.end&&q.end>=r.start});
+      var ov=S.myReqs.filter(function(q){var s=statusOf(withSig(S.myAppr[q.id],q));return s!=='rejected'&&s!=='returned'&&s!=='sub_declined'&&s!=='cancelled'&&q.start<=r.end&&q.end>=r.start});
       if(ov.length)warn='ช่วงวันที่นี้ซ้อนกับใบลาเดิมของคุณ ('+thShort(ov[0].start)+' – '+thShort(ov[0].end)+')';
     }
     var vw=$('#vc-wrap');if(vw)vw.hidden=r.type!=='vacation';
@@ -970,16 +973,18 @@ function openComposer(pre){
 }
 
 function timeline(a,r){
-  function li(cls,title,rec,extra){return '<li><span class="dot '+cls+'"></span><div><b>'+title+'</b>'+(rec?' · '+esc(rec.name)+' · '+esc(thShort(rec.at.slice(0,10))):'')+(extra?'<div class="note">'+extra+'</div>':'')+'</div></li>'}
+  function li(cls,title,rec,extra){return '<li><span class="dot '+cls+'"></span><div><b>'+title+'</b>'+(rec?' · '+esc(rec.name)+(rec.at?' · '+esc(thShort(rec.at.slice(0,10))):''):'')+(extra?'<div class="note">'+extra+'</div>':'')+'</div></li>'}
   var s=statusOf(a);var h='';
   h+=li('ok','ยื่นใบลา',null,'');
   h+=subTl(r,li);
-  h+=a.head?li('ok','หัวหน้างานให้ความเห็นแล้ว',a.head,a.head.note?esc(a.head.note):''):li(s==='wait_head'?'now':'','รอความเห็นหัวหน้างาน',null,'');
-  h+=a.hr?li(a.hr.decision==='ok'?'ok':'bad',a.hr.decision==='ok'?'เจ้าหน้าที่บุคคลตรวจสอบแล้ว':'เจ้าหน้าที่บุคคลส่งกลับให้แก้ไข',a.hr,a.hr.note?esc(a.hr.note):''):li(s==='wait_hr'?'now':'','รอเจ้าหน้าที่บุคคลตรวจสอบ',null,'');
+  h+=a.head?li('ok','หัวหน้างานให้ความเห็นแล้ว',a.head,a.head.note?esc(a.head.note):''):li(s==='wait_head'?'now':'','รอความเห็นหัวหน้างาน',whoRec('head',r),'');
+  h+=a.hr?li(a.hr.decision==='ok'?'ok':'bad',a.hr.decision==='ok'?'เจ้าหน้าที่บุคคลตรวจสอบแล้ว':'เจ้าหน้าที่บุคคลส่งกลับให้แก้ไข',a.hr,a.hr.note?esc(a.hr.note):''):li(s==='wait_hr'?'now':'','รอเจ้าหน้าที่บุคคลตรวจสอบ',whoRec('hr',r),'');
   if(s!=='returned'){
-    h+=a.dep?li(a.dep.final&&a.dep.decision==='reject'?'bad':'ok',a.dep.final?(a.dep.decision==='approve'?'รองผู้อำนวยการอนุญาต':'รองผู้อำนวยการไม่อนุญาต'):(a.dep.decision==='agree'?'รองผู้อำนวยการ เห็นควรอนุญาต':'รองผู้อำนวยการ ไม่เห็นควรอนุญาต'),a.dep,a.dep.note?esc(a.dep.note):''):li(s==='wait_dep'?'now':'','รอรองผู้อำนวยการพิจารณา',null,'');
-    if(!(a.dep&&a.dep.final)&&!(r&&r.empType==='contract'))h+=a.dir?li(a.dir.decision==='approve'?'ok':'bad',a.dir.decision==='approve'?'ผู้อำนวยการอนุญาต':'ผู้อำนวยการไม่อนุญาต',a.dir,a.dir.note?esc(a.dir.note):''):li(s==='wait_dir'?'now':'','รอผู้อำนวยการพิจารณา',null,'');
+    h+=a.dep?li(a.dep.final&&a.dep.decision==='reject'?'bad':'ok',a.dep.final?(a.dep.decision==='approve'?'รองผู้อำนวยการอนุญาต':'รองผู้อำนวยการไม่อนุญาต'):(a.dep.decision==='agree'?'รองผู้อำนวยการ เห็นควรอนุญาต':'รองผู้อำนวยการ ไม่เห็นควรอนุญาต'),a.dep,a.dep.note?esc(a.dep.note):''):li(s==='wait_dep'?'now':'','รอรองผู้อำนวยการพิจารณา',whoRec('dep',r),'');
+    if(!(a.dep&&a.dep.final)&&!(r&&r.empType==='contract'))h+=a.dir?li(a.dir.decision==='approve'?'ok':'bad',a.dir.decision==='approve'?'ผู้อำนวยการอนุญาต':'ผู้อำนวยการไม่อนุญาต',a.dir,a.dir.note?esc(a.dir.note):''):li(s==='wait_dir'?'now':'','รอผู้อำนวยการพิจารณา',whoRec('dir',r),'');
   }
+  if(r&&r.cancelled)h=h.replace(/<li><span class="dot (?:now)?"><\/span><div><b>รอ.*?<\/div><\/li>/g,'');
+  if(r&&r.cancelled)h+=li('bad','ยกเลิกใบลาโดยผู้ยื่น',{name:r.cancelled.name||r.name,at:r.cancelled.at},r.cancelled.reason?esc(r.cancelled.reason):'');
   return '<ul class="tl">'+h+'</ul>';
 }
 function actionHtml(x,s){
@@ -1016,6 +1021,50 @@ function collectSigners(){
   var hds=[0,1].map(function(i){return {name:$('#c-hd'+i).value.trim(),uid:$('#c-hda'+i).value}}).filter(function(x){return x.name||x.uid});
   return {deputies:deps,heads:hds,directorUid:$('#c-dira').value,deputyName:(deps[0]&&deps[0].name)||''};
 }
+function nameOfU(uid){var d=(S.dir||[]).filter(function(x){return x.id===uid})[0];return d?d.name:''}
+function holders(role){return Object.keys(S.roles||{}).filter(function(u){return (S.roles[u]||[]).indexOf(role)>=0})}
+function listNames(a){a=a.filter(Boolean);return !a.length?'':a.length>3?a.slice(0,3).join(', ')+' และอีก '+(a.length-3)+' คน':a.join(', ')}
+/* ชื่อผู้ที่ใบลากำลังรออยู่ ณ ขั้นนั้น */
+function waitWho(stage,r){
+  var c=S.cfg||{};
+  if(stage==='head'){var p=pickPerson(c,'head',r&&r.headUid);return (p&&p.name)||(r&&r.headName)||nameOfU(r&&r.headUid)||''}
+  if(stage==='hr')return listNames(holders('hr').map(nameOfU));
+  if(stage==='dep'){var d=(c.deputies||[]).filter(function(x){return x&&x.name}).map(function(x){return x.name});return d.length?listNames(d):listNames(holders('dep').map(nameOfU))}
+  if(stage==='dir')return c.directorName||listNames(holders('dir').map(nameOfU));
+  return '';
+}
+function whoRec(stage,r){var w=waitWho(stage,r);return w?{name:w}:null}
+function canCancel(x,s){
+  if(x.uid!==S.uid||x.r.cancelled)return false;
+  if(s==='cancelled'||s==='rejected')return false;
+  if(s==='approved')return x.r.start>=today();
+  return true;
+}
+function cancelNote(r){
+  return r.cancelled?'<div class="notice">ใบลานี้ถูกยกเลิกโดยผู้ยื่นเมื่อ '+esc(thLong(String(r.cancelled.at||'').slice(0,10)))+(r.cancelled.reason?' · เหตุผล: '+esc(r.cancelled.reason):'')+'</div>':'';
+}
+function cancelReq(id){
+  var x=rows().filter(function(y){return y.uid===S.uid&&y.r.id===id})[0];if(!x)return;
+  var s=statusOf(x.a),ap=s==='approved';
+  if(!canCancel(x,s)){toast('ใบลานี้ยกเลิกไม่ได้แล้ว');return}
+  if(!window.__modal){toast('ยกเลิกไม่ได้ในขณะนี้');return}
+  var m=window.__modal('<h3>ยกเลิกใบลา</h3><p>'+esc(TYPES[x.r.type].title)+' · '+esc(thShort(x.r.start))+(x.r.end!==x.r.start?' – '+esc(thShort(x.r.end)):'')+' · '+x.r.days+' วัน</p>'
+    +(ap?'<div class="notice">ใบลานี้ได้รับอนุญาตแล้ว หากยกเลิก วันลาจะถูกคืนและไม่นับในสถิติ</div>':'<div class="notice info">ใบลาจะถูกถอนออกจากคิวของผู้พิจารณาทันที</div>')
+    +'<label>เหตุผลที่ยกเลิก'+(ap?' (จำเป็น)':' (ถ้ามี)')+'<textarea id="cx-note" rows="2"></textarea></label><div id="cx-err" class="lg-err" role="alert"></div>'
+    +'<div class="actions"><button class="btn primary" id="cx-ok" style="background:linear-gradient(180deg,#e04b3f,#c0241b);border-color:#c0241b">ยืนยันยกเลิกใบลา</button><button class="btn" id="cx-no">ไม่ยกเลิก</button></div>');
+  m.querySelector('#cx-no').onclick=window.__closeModal;
+  m.querySelector('#cx-ok').onclick=async function(){
+    var note=m.querySelector('#cx-note').value.trim(),er=m.querySelector('#cx-err');
+    if(ap&&!note){er.textContent='ระบุเหตุผลที่ยกเลิก';return}
+    this.disabled=true;
+    try{
+      var ref=S.db.doc('leaves/'+S.uid),sn=await ref.get(),cur=(sn.exists&&sn.data().requests)||[],hit=false;
+      cur.forEach(function(q){if(q.id===id&&!q.cancelled){q.cancelled={at:new Date().toISOString(),by:S.uid,name:(S.profile&&S.profile.name)||q.name,reason:note};hit=true}});
+      if(!hit){er.textContent='ไม่พบใบลานี้หรือถูกยกเลิกไปแล้ว';this.disabled=false;return}
+      await ref.set({requests:cur});window.__closeModal();closePane();toast('ยกเลิกใบลาแล้ว');
+    }catch(err){er.textContent=errMsg(err)||'ยกเลิกไม่สำเร็จ ลองอีกครั้ง';this.disabled=false}
+  };
+}
 function defSignName(stage){
   var c=S.cfg||{},p=pickPerson(c,stage,S.uid);
   if(p)return p.name;
@@ -1029,9 +1078,9 @@ function openDetail(uid,id){
   var s=statusOf(x.a),r=x.r;
   S.pane='detail';
   showPane('<div class="pane-head"><div style="min-width:0"><h2>'+esc(TYPES[r.type].title)+' · '+esc(r.name)+'</h2><span class="chip '+ST_CLS[s]+'">'+ST_LABEL[s]+'</span></div><button class="btn sm ghost" data-act="closepane">ปิด</button></div>'
-   +subLine(r)+timeline(x.a,r)
+   +cancelNote(r)+subLine(r)+timeline(x.a,r)
    +'<div class="actions">'+(S.dl?'<button class="btn sm" data-act="dlpaper" data-uid="'+esc(uid)+'" data-id="'+esc(id)+'">ดาวน์โหลดใบลา (เปิดแล้วสั่งพิมพ์ได้)</button>':'')
-   +((uid===S.uid&&(s==='returned'||s==='rejected'))?'<button class="btn sm" data-act="reuse" data-id="'+esc(id)+'">ยื่นใหม่จากใบนี้</button>':'')+'</div>'
+   +((uid===S.uid&&(s==='returned'||s==='rejected'||s==='cancelled'||s==='sub_declined'))?'<button class="btn sm" data-act="reuse" data-id="'+esc(id)+'">ยื่นใหม่จากใบนี้</button>':'')+((uid===S.uid&&canCancel(x,s))?'<button class="btn sm danger" data-act="cancelreq" data-id="'+esc(id)+'">ยกเลิกใบลา</button>':'')+'</div>'
    +'<div class="papers">'+paperHtml(r,x.a,statsFor(uid,r),S.cfg)+'</div>'
    +actionHtml(x,s));
   var ap=$('#a-pad');if(ap){stageSig=null;makePad(ap,function(g){stageSig=g})}
@@ -1231,9 +1280,9 @@ function dirOpts(sel){return (S.dir||[]).filter(function(x){return x.id!==S.uid}
 function signersOf(r){return r.signers||(r.subUid?[r.subUid]:[])}
 function sigOf(r,uid){var g=r.sigs&&r.sigs[uid];if(g&&g.status)return g.status;return uid===r.subUid&&r.subStatus?r.subStatus:''}
 function sigStatus(r){var sg=signersOf(r);if(!sg.length)return 'none';var w=false;for(var i=0;i<sg.length;i++){var g=sigOf(r,sg[i]);if(g==='declined')return 'declined';if(g!=='ok')w=true}return w?'wait':'ok'}
-function withSig(a,r){a=a||{};var g=sigStatus(r);if(g==='none')return a;var c=Object.assign({},a);c._sig=g;return c}
+function withSig(a,r){a=a||{};var g=sigStatus(r);if(g==='none'&&!r.cancelled)return a;var c=Object.assign({},a);if(g!=='none')c._sig=g;if(r.cancelled)c._cx=true;return c}
 function nameOfUid(uid,r){var d=(S.dir||[]).filter(function(x){return x.id===uid})[0];if(d)return d.name;if(uid===r.subUid&&r.substitute)return r.substitute;var h=((r.handover||{}).rows||[]).filter(function(x){return x.toUid===uid})[0];return (h&&h.toName)||'ผู้รับมอบ'}
-function subPending(){return (S.subTasks||[]).filter(function(t){return !sigOf(t.req,S.uid)}).length}
+function subPending(){return (S.subTasks||[]).filter(function(t){return !t.req.cancelled&&!sigOf(t.req,S.uid)}).length}
 function subBanner(){var n=subPending();return n?'<div class="notice info">มี '+n+' ใบลาที่ขอให้คุณลงนามเป็นผู้ปฏิบัติหน้าที่แทน/รับมอบงาน <button class="btn sm" data-act="tab" data-tab="subs">ดูและลงนาม</button></div>':''}
 function subLine(r){
   var sg=signersOf(r);if(!sg.length)return '';
@@ -1253,7 +1302,7 @@ function subTl(r,li){
 function viewSubs(){
   var l=(S.subTasks||[]).slice().sort(function(a,b){return (sigOf(a.req,S.uid)?1:0)-(sigOf(b.req,S.uid)?1:0)||String(b.req.createdAt).localeCompare(String(a.req.createdAt))});
   return '<div class="sh section"><h2>ขอให้ลงนามผู้ปฏิบัติหน้าที่แทน/รับมอบงาน</h2></div>'+(l.length?pgBox('subs',l,function(rs){return rs.map(function(t){
-    var r=t.req,g=sigOf(r,S.uid),lab=g==='ok'?'ลงนามแล้ว':g==='declined'?'ปฏิเสธแล้ว':'รอคุณลงนาม',cls=g==='ok'?'ok':g==='declined'?'bad':'wait';
+    var r=t.req,g=sigOf(r,S.uid),lab=r.cancelled?'ยกเลิกแล้ว':g==='ok'?'ลงนามแล้ว':g==='declined'?'ปฏิเสธแล้ว':'รอคุณลงนาม',cls=r.cancelled?'cx':g==='ok'?'ok':g==='declined'?'bad':'wait';
     return '<button class="item" data-act="opensub" data-id="'+esc(t.id)+'"><span class="i-top"><b>'+esc(r.name)+'</b><span class="chip '+cls+'">'+lab+'</span></span><span class="i-sub">'+TYPES[r.type].label+' · '+thShort(r.start)+' – '+thShort(r.end)+' · '+r.days+' วัน</span></button>'}).join('')},function(h){return '<div class="list">'+h+'</div>'})
     :'<div class="empty">ยังไม่มีใบลาที่ขอให้คุณลงนาม</div>');
 }
@@ -1262,7 +1311,7 @@ function openSub(id){
   var r=t.req;S.pane='sub';
   var es={fy:fyOf(r.start),prev:{},cur:{},last:null};TYPE_KEYS.forEach(function(k){es.prev[k]={n:0,d:0};es.cur[k]={n:0,d:0}});es.cur[r.type]={n:1,d:r.days||0};
   var saved=!!(S.profile&&S.profile.sig),my=sigOf(r,S.uid);
-  var act=my?'<div class="notice info">'+(my==='ok'?'คุณลงนามยืนยันแล้ว':'คุณปฏิเสธแล้ว')+'</div>'
+  var act=r.cancelled?'<div class="notice">ผู้ยื่นยกเลิกใบลานี้แล้ว ไม่ต้องลงนาม</div>':my?'<div class="notice info">'+(my==='ok'?'คุณลงนามยืนยันแล้ว':'คุณปฏิเสธแล้ว')+'</div>'
    :'<div class="act"><h3 style="margin-bottom:10px">ยืนยันการปฏิบัติหน้าที่แทน/รับมอบงาน</h3><div class="form">'
    +'<label>ตำแหน่ง<input id="s-pos" value="'+esc((r.subUid===S.uid&&r.substitutePos)||(S.profile&&S.profile.position)||'')+'"></label>'
    +'<div class="lbl">ลายเซ็น <span class="hint">'+(saved?'เซ็นในกรอบนี้ได้เลย ถ้าไม่เซ็น ระบบใช้ลายเซ็นที่บันทึกไว้ในโปรไฟล์':'เซ็นในกรอบนี้ด้วยนิ้วหรือเมาส์')+'</span><canvas class="sigpad" id="s-pad" aria-label="พื้นที่เซ็นชื่อ"></canvas><button type="button" class="btn sm ghost" data-act="clearsubsig" style="align-self:flex-start">ล้าง</button></div>'
@@ -1422,6 +1471,7 @@ document.addEventListener('click',function(e){
   if(a==='tab'){S.tab=el.getAttribute('data-tab');S.rendered=false;closePane();render();return}
   if(a==='xlsx'){exportXlsx(el);return}
   if(a==='vacsave'){vacSave(el);return}
+  if(a==='cancelreq'){cancelReq(el.getAttribute('data-id'));return}
   if(a==='opensub'){openSub(el.getAttribute('data-id'));return}
   if(a==='subok'||a==='subno'){doSub(el.getAttribute('data-id'),a==='subok',el);return}
   if(a==='clearsubsig'){var c4=$('#s-pad');if(c4&&c4.clearPad)c4.clearPad();return}

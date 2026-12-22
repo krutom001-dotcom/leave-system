@@ -624,6 +624,7 @@ function pickPerson(cfg,role,uid){
 /* ชื่อใต้ช่องลงนาม: ลงนามแล้ว = ชื่อที่ตั้งไว้ของผู้ลงนาม (จับคู่ด้วยบัญชี) ไม่มีก็ใช้ชื่อที่กรอกตอนลงนาม; ยังไม่ลงนาม = แสดงเฉพาะที่ระบุได้แน่ชัด */
 function printName(cfg,role,rec,r){
   cfg=cfg||{};
+  if(role==='dep'&&!rec&&persDeputy(cfg))return persDeputy(cfg).name;
   if(rec){var p=pickPerson(cfg,role,rec.by);return p?p.name:(rec.name||'')}
   if(role==='dir')return cfg.directorName||'';
   if(role==='head'){var h=pickPerson(cfg,'head',r&&r.headUid);return h?h.name:((r&&r.headName)||'')}
@@ -634,7 +635,7 @@ function printName(cfg,role,rec,r){
 }
 function printPos(cfg,role,rec,def,r){
   if(role==='dep'){
-    var uid=rec?rec.by:(r&&r.depUid),p=uid?pickPerson(cfg||{},'dep',uid):null;
+    var uid=rec?rec.by:depUidOf(cfg,r),p=uid?pickPerson(cfg||{},'dep',uid):null;
     if(p&&p.unit)return def.replace('รองผู้อำนวยการ','รองผู้อำนวยการ'+(/^ฝ่าย/.test(p.unit)?'':'ฝ่าย')+p.unit+' ');
   }
   return def;
@@ -750,7 +751,7 @@ function viewMine(){
 function queueRows(stage){
   var want={hr:'wait_hr',head:'wait_head',dep:'wait_dep',dir:'wait_dir'}[stage];
   var all=rows();
-  var wait=all.filter(function(x){return statusOf(x.a)===want&&(stage!=='head'||!x.r.headUid||x.r.headUid===S.uid||ownerAll())&&(stage!=='dep'||!x.r.depUid||x.r.depUid===S.uid||ownerAll())}).sort(function(a,b){return String(a.r.createdAt).localeCompare(String(b.r.createdAt))});
+  var wait=all.filter(function(x){return statusOf(x.a)===want&&(stage!=='head'||!x.r.headUid||x.r.headUid===S.uid||ownerAll())&&(stage!=='dep'||!depUidOf(S.cfg,x.r)||depUidOf(S.cfg,x.r)===S.uid||ownerAll())}).sort(function(a,b){return String(a.r.createdAt).localeCompare(String(b.r.createdAt))});
   var done=all.filter(function(x){return x.a[stage]}).sort(function(a,b){return String(b.a[stage].at).localeCompare(String(a.a[stage].at))}).slice(0,30);
   return {wait:wait,done:done};
 }
@@ -812,7 +813,7 @@ function viewAdmin(){
    +'<div class="filters"><input id="rm-q" type="search" placeholder="ค้นหาชื่อหรือตำแหน่ง (ครูหลายร้อยคน พิมพ์ค้นหาได้)" value="'+esc((S.rm&&S.rm.q)||'')+'" aria-label="ค้นหาบุคลากร"></div><div id="rm-list">'+roleList()+'</div></div>'
    +((S.isOwner||has('hr'))?__usersHtml():'')+'<div class="section"><h2>ข้อมูลหน่วยงานบนใบลา</h2><div class="form" style="max-width:640px">'
    +'<label>ชื่อหน่วยงาน<input id="c-org" value="'+esc(org())+'"></label>'
-   +'<h3 style="margin:8px 0 2px">ผู้ลงนามบนใบลา</h3><p class="hint">พิมพ์ชื่อ (พร้อมคำนำหน้า) ที่จะแสดงใต้ช่องลงนาม และเลือกบัญชีของผู้นั้นเพื่อให้ระบบดึงลายเซ็นจากโปรไฟล์มาใช้เมื่อกดอนุมัติ ส่วนการส่งต่อยังใช้ตามบทบาทเดิม</p><p class="hint">• ภายในศูนย์ฯ: ผู้ยื่นเลือกรองผู้อำนวยการจากรายการนี้ ใบลาจะส่งถึงรองคนนั้นคนเดียว • หน่วยบริการ: เลือกหัวหน้างานจากรายการนี้ แล้วใบลาไปที่รองผู้อำนวยการที่ระบุฝ่าย "บริหารงานบุคคล" • เมื่อบันทึก ระบบตั้งบทบาท (หัวหน้า/รองฯ/ผอ.) ให้บัญชีที่เลือกโดยอัตโนมัติ</p>'
+   +'<h3 style="margin:8px 0 2px">ผู้ลงนามบนใบลา</h3><p class="hint">พิมพ์ชื่อ (พร้อมคำนำหน้า) ที่จะแสดงใต้ช่องลงนาม และเลือกบัญชีของผู้นั้นเพื่อให้ระบบดึงลายเซ็นจากโปรไฟล์มาใช้เมื่อกดอนุมัติ ส่วนการส่งต่อยังใช้ตามบทบาทเดิม</p><p class="hint">• ภายในศูนย์ฯ: ผู้ยื่นเลือกรองผู้อำนวยการผู้ให้ความเห็นจากรายการนี้ • หน่วยบริการ: เลือกหัวหน้างานจากรายการนี้ • ทั้งสองกรณี ขั้นรองผู้อำนวยการส่งถึงรองที่ระบุฝ่าย "บุคคล" คนเดียว • เมื่อบันทึก ระบบตั้งบทบาท (หัวหน้า/รองฯ/ผอ.) ให้บัญชีที่เลือกโดยอัตโนมัติ</p>'
    +signerRows(canCfg)
    +'<label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="c-all"'+(S.cfg.ownerAll!==false?' checked':'')+(S.isOwner?'':' disabled')+' style="width:20px;height:20px;min-height:0;flex:none"><span>ผู้ดูแลระบบทำหน้าที่ได้ทุกบทบาท รวมถึงลงนามใบลาของตนเอง (โหมดทดสอบ ปิดได้เมื่อเริ่มใช้งานจริง)</span></label>'
    +'<div class="actions"><button class="btn primary" data-act="savecfg"'+(canCfg?'':' disabled')+'>บันทึกข้อมูลหน่วยงาน</button></div></div></div>'
@@ -966,8 +967,9 @@ function openComposer(pre){
     if(sg.length)r.signers=sg;
     var hc=headChoices(r.area).filter(function(x){return x.id===r.headUid})[0];
     if(hc){r.headName=hc.name;r.headPos=hc.pos}
-    if(r.area==='center'){r.depUid=r.headUid;r.depName=r.headName}
-    else{var pd=persDeputy();if(pd){r.depUid=pd.uid;r.depName=pd.name}}
+    var pd=persDeputy();
+    if(pd){r.depUid=pd.uid;r.depName=pd.name}
+    else if(r.area==='center'){r.depUid=r.headUid;r.depName=r.headName}
     if(!r.reason||!r.start||!r.end||r.end<r.start||!(r.days>0)){toast('กรอกเหตุผล วันที่ และจำนวนวันให้ครบถูกต้อง');return}
     if(!r.subSig)delete r.subSig;
     r.id='L'+Date.now().toString(36);r.createdAt=new Date().toISOString();
@@ -1000,7 +1002,7 @@ function actionHtml(x,s){
   var stage=s==='wait_hr'?'hr':s==='wait_head'?'head':s==='wait_dep'?'dep':s==='wait_dir'?'dir':'';
   if(!stage||!has(stage))return '';
   if(stage==='head'&&x.r.headUid&&x.r.headUid!==S.uid&&!ownerAll())return '';
-  if(stage==='dep'&&x.r.depUid&&x.r.depUid!==S.uid&&!ownerAll())return '';
+  if(stage==='dep'&&depUidOf(S.cfg,x.r)&&depUidOf(S.cfg,x.r)!==S.uid&&!ownerAll())return '';
   if(!S.canEdit)return '<div class="act">'+needEditor()+'</div>';
   if(x.uid===S.uid&&!ownerAll())return '<div class="act"><div class="notice info">ไม่สามารถลงนามใบลาของตนเองได้</div></div>';
   var hasSaved=!!(S.profile&&S.profile.sig);
@@ -1040,6 +1042,7 @@ function waitWho(stage,r){
   if(stage==='head'){var p=pickPerson(c,'head',r&&r.headUid);return (p&&p.name)||(r&&r.headName)||nameOfU(r&&r.headUid)||''}
   if(stage==='hr')return listNames(holders('hr').map(nameOfU));
   if(stage==='dep'){
+    if(persDeputy(c))return persDeputy(c).name;
     if(r&&r.depUid){var dq=pickPerson(c,'dep',r.depUid);return (dq&&dq.name)||r.depName||nameOfU(r.depUid)||''}
     var d=(c.deputies||[]).filter(function(x){return x&&x.name}).map(function(x){return x.name});return d.length?listNames(d):listNames(holders('dep').map(nameOfU))}
   if(stage==='dir')return c.directorName||listNames(holders('dir').map(nameOfU));
@@ -1345,7 +1348,9 @@ async function doSub(id,ok,btn){
 /* ---------- สังกัดและหัวหน้าผู้ให้ความเห็น ---------- */
 function headList(area){return (S.dir||[]).filter(function(x){var rl=S.roles[x.id]||[];if(rl.indexOf('head')<0||x.id===S.uid)return false;var ha=(S.headArea||{})[x.id]||'both';return ha==='both'||ha===area})}
 function deputyPos(x){return 'รองผู้อำนวยการ'+(x.unit?(/^ฝ่าย/.test(x.unit)?'':'ฝ่าย')+x.unit:'')}
-function persDeputy(){return (S.cfg.deputies||[]).filter(function(x){return x&&x.uid&&x.name&&/บุคคล/.test(x.unit||'')})[0]||null}
+function persDeputy(cfg){return ((cfg||S.cfg).deputies||[]).filter(function(x){return x&&x.uid&&x.name&&/บุคคล/.test(x.unit||'')})[0]||null}
+/* ขั้นรองผู้อำนวยการ: ส่งถึงรองฯ ฝ่ายบุคคลคนเดียว (ถ้ายังไม่ได้ตั้งค่า ใช้ค่าที่บันทึกในใบลา) */
+function depUidOf(cfg,r){var p=persDeputy(cfg);return p?p.uid:((r&&r.depUid)||'')}
 /* ภายในศูนย์ฯ = รองผู้อำนวยการที่ตั้งไว้ในตั้งค่า / หน่วยบริการ = หัวหน้างานที่ตั้งไว้ในตั้งค่า (ถ้ายังไม่ได้ตั้ง ใช้ผู้ที่มีบทบาทหัวหน้า) */
 function headChoices(area){
   var c=S.cfg||{},out=[];
@@ -1355,8 +1360,7 @@ function headChoices(area){
   return headList(area).map(function(x){return {id:x.id,name:x.name,pos:x.position||''}});
 }
 function headHint(area){
-  if(area==='center')return 'ใบลาจะส่งถึงรองผู้อำนวยการที่เลือกเท่านั้น (ทั้งขั้นให้ความเห็นและขั้นรองผู้อำนวยการ) ไม่แจ้งรองคนอื่น';
-  if(area==='unit'){var p=persDeputy();return 'ใบลาส่งถึงหัวหน้าที่เลือก แล้วไปที่รองผู้อำนวยการฝ่ายบริหารงานบุคคล'+(p?' ('+p.name+')':'')}
+  if(area==='center'||area==='unit'){var p=persDeputy();return 'ใบลาส่งถึงผู้ให้ความเห็นที่เลือก ส่วนขั้นรองผู้อำนวยการส่งถึงรองผู้อำนวยการฝ่ายบริหารงานบุคคลเท่านั้น'+(p?' ('+p.name+')':'')}
   return 'เลือกสังกัดก่อน แล้วเลือกผู้ให้ความเห็น';
 }
 function headOpts(area,sel){

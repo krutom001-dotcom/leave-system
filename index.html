@@ -593,9 +593,12 @@ function statsFor(uid,r){
   list.forEach(function(q){
     if(q.id===r.id)return;
     if(statusOf(withSig(ap[q.id],q))!=='approved')return;
-    if(!q.start||!r.start||q.start>=r.start)return;
+    if(!q.start||!r.start)return;
+      /* นับต่อกันตามลำดับการยื่น: ใบที่ยื่นก่อน แม้วันลาจะอยู่ทีหลัง ก็ถือว่าใช้สิทธิ์แล้ว (ใบร่างนับทุกใบที่อนุญาตแล้ว) */
+      var before=q.createdAt?(!r.createdAt||q.createdAt<r.createdAt):q.start<r.start;
+      if(!before)return;
     if(fyOf(q.start)===fy&&prev[q.type]){prev[q.type].n++;prev[q.type].d+=q.days||0}
-    if(q.type===r.type&&(!last||q.start>last.start))last=q;
+    if(q.type===r.type&&q.start<r.start&&(!last||q.start>last.start))last=q;
   });
   if(cur[r.type])cur[r.type]={n:1,d:r.days||0};
   return {fy:fy,prev:prev,cur:cur,last:last};

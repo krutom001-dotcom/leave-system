@@ -681,10 +681,10 @@ function paperHtml(r,a,st,cfg){
     +'<div class="sm">'+(head&&head.note?U(head.note,260):U('',260))+'</div>'
     +sgn(head&&head.sig,printName(cfg,'head',head,r),head?(head.position||r.headPos||''):(r.headPos||''),'ลงชื่อ',head&&head.at?head.at.slice(0,10):'')
    +'</div>'
-   +'<div><div class="sm">'+CB(dep&&dep.decision==='agree')+'เห็นควรอนุญาต '+CB(dep&&dep.decision==='disagree')+'ไม่เห็นควรอนุญาต</div>'
+   +(con?'<div></div>':'<div><div class="sm">'+CB(dep&&dep.decision==='agree')+'เห็นควรอนุญาต '+CB(dep&&dep.decision==='disagree')+'ไม่เห็นควรอนุญาต</div>'
     +'<div class="sm">'+(dep&&dep.note?U(dep.note,200):U('',200))+'</div>'
-    +sgn(dep&&dep.sig,con?'':printName(cfg,'dep',dep,r),printPos(cfg,'dep',dep,DEPUTY_POS,r),'ลงชื่อ',dep&&dep.at?dep.at.slice(0,10):'',null,true)
-   +'</div>'
+    +sgn(dep&&dep.sig,printName(cfg,'dep',dep,r),printPos(cfg,'dep',dep,DEPUTY_POS,r),'ลงชื่อ',dep&&dep.at?dep.at.slice(0,10):'',null,true)
+   +'</div>')
    +'<div><div class="sm">'+CB(dir&&dir.decision==='approve')+'อนุญาต '+CB(dir&&dir.decision==='reject')+'ไม่อนุญาต</div>'
     +'<div class="sm">'+(dir&&dir.note?U(dir.note,200):U('',200))+'</div>'
     +sgn(dir&&dir.sig,printName(cfg,con?'dep':'dir',dir,r),con?printPos(cfg,'dep',dir,DEPUTY_POS,r):DIRECTOR_POS,'ลงชื่อ',dir&&dir.at?dir.at.slice(0,10):'',null,true)

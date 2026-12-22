@@ -346,6 +346,7 @@ var dl={save:async function(o){
 }};
 window.claude={use:async function(n){await ready;return n==='db'?db:n==='user'?user:dl}};
 
+window.__reset=async function(pin,vac){var r=await rpc('app_reset',{p_tok:sess,p_pin:pin,p_vac:vac});ver='';if(busy)await busy;await sync();return r};
 window.__subReply=async function(owner,id,ok,sig,pos){await rpc('app_sub_reply',{p_tok:sess,p_owner:owner,p_id:id,p_ok:ok,p_sig:sig,p_pos:pos});await sync()};
 /* ---- ล็อกอิน ---- */
 if(localStorage.getItem(KEY))$('#login').hidden=true;
@@ -412,6 +413,8 @@ window.__usersHtml=function(){
   var adm=!!(me&&me.is_admin);
   return '<div class="section"><h2>บัญชีผู้ใช้</h2><p class="muted small">'+(adm?'สร้างชื่อผู้ใช้และ PIN ให้บุคลากรแต่ละคน แล้วแจ้งให้เข้าสู่ระบบและลงทะเบียนโปรไฟล์ในครั้งแรก':'ตั้ง PIN ใหม่ให้บุคลากรที่ลืมรหัส (ไม่รวมผู้ดูแลระบบและผู้ที่มีบทบาทอนุมัติ)')+' · ระบบเก็บ PIN แบบเข้ารหัส ดูรหัสเดิมย้อนหลังไม่ได้ แต่ตั้งใหม่แล้วดูและคัดลอกส่งให้ผู้ใช้ได้ทันที</p>'
    +(adm?'<div class="inl" style="margin-bottom:10px"><label class="lbl">ชื่อผู้ใช้<input id="u-user" autocomplete="off"></label><label class="lbl">ชื่อ–สกุล<input id="u-name" autocomplete="off"></label><label class="lbl">PIN หรือรหัสผ่าน<input id="u-pin" autocomplete="off"></label>'
+     +'<label class="lbl">บทบาท<select id="u-role"><option value="">ผู้ใช้ทั่วไป (ยื่นใบลา)</option><option value="dir">ผู้อำนวยการ</option><option value="dep:วิชาการ">รองผู้อำนวยการ ฝ่ายวิชาการ</option><option value="dep:บุคคล">รองผู้อำนวยการ ฝ่ายบุคคล</option><option value="dep:ทั่วไป">รองผู้อำนวยการ ฝ่ายทั่วไป</option><option value="dep:แผนงานและงบประมาณ">รองผู้อำนวยการ ฝ่ายแผนงานและงบประมาณ</option><option value="head">หัวหน้างานหน่วยบริการ</option></select></label>'
+     +'<label class="lbl" style="flex:none;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="u-hr" style="width:20px;height:20px;min-height:0">เจ้าหน้าที่บุคคล</label>'
      +'<button type="button" class="btn" data-u="genpin">สุ่ม PIN</button><label class="lbl" style="flex:none;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="u-adm" style="width:20px;height:20px;min-height:0">ผู้ดูแลระบบ</label><button class="btn primary" data-u="add">เพิ่มบัญชี</button></div>':'')
    +'<div class="filters"><input id="um-q" type="search" placeholder="ค้นหาชื่อหรือชื่อผู้ใช้ (ครูหลายร้อยคน พิมพ์ค้นหาได้)" value="'+esc(UM.q)+'" aria-label="ค้นหา"></div><div id="um-list">'+umList()+'</div></div>';
 };
@@ -477,8 +480,12 @@ document.addEventListener('click',async function(e){
     if(a==='genpin'){var pi=$('#u-pin');if(pi)pi.value=genPin();return}
     if(a==='add'){
       var un=$('#u-user').value.trim(),nm=$('#u-name').value.trim(),pn=$('#u-pin').value.trim();
+      var role=$('#u-role').value,hr=$('#u-hr').checked;
+      if(!window.__roleCheck(role))return;
       await rpc('app_user_add',{p_tok:sess,p_user:un,p_name:nm,p_pin:pn,p_admin:$('#u-adm').checked});
-      await sync();credCard('เพิ่มบัญชีแล้ว',un,pn,nm);return;
+      ver='';if(busy)await busy;await sync();
+      if(role||hr)await window.__assignRole(un,nm,role,hr);
+      credCard('เพิ่มบัญชีแล้ว',un,pn,nm);return;
     }
     if(a==='pin'){if(u)pinDialog(u);return}
     if(a==='del'){if(!confirm('ลบบัญชีนี้? ใบลาเดิมยังอยู่ในระบบ'))return;await rpc('app_user_del',{p_tok:sess,p_uid:id});note('ลบบัญชีแล้ว');await sync()}
@@ -818,7 +825,8 @@ function viewAdmin(){
    +'<div class="actions"><button class="btn primary" data-act="savecfg"'+(canCfg?'':' disabled')+'>บันทึกข้อมูลหน่วยงาน</button></div></div></div>'
    +'<div class="section"><h2>วันหยุด (ไม่นับเป็นวันทำการ)</h2><p class="muted small">ระบบนับวันลาโดยตัดเสาร์–อาทิตย์และวันที่ระบุไว้นี้ ตรวจสอบวันหยุดตามประกาศของทางราชการและเพิ่มวันหยุดทางพุทธศาสนาที่เปลี่ยนไปทุกปี</p>'
    +'<div class="inl" style="margin-bottom:10px"><label class="lbl">วันที่<input id="h-d" type="date"></label><label class="lbl">ชื่อวันหยุด<input id="h-n"></label><button class="btn" data-act="addhol"'+(canCfg?'':' disabled')+'>เพิ่มวันหยุด</button></div>'
-   +(hol.length?pgBox('hol',hol,function(rs){return rs.map(function(h){return '<tr><td>'+esc(thLong(h.d))+'</td><td>'+esc(h.n)+'</td><td><button class="btn sm danger" data-act="delhol" data-d="'+esc(h.d)+'"'+(canCfg?'':' disabled')+'>ลบ</button></td></tr>'}).join('')},function(h){return '<div class="tbl-wrap"><table class="t"><thead><tr><th>วันที่</th><th>วันหยุด</th><th></th></tr></thead><tbody>'+h+'</tbody></table></div>'}):'<div class="empty">ยังไม่มีวันหยุดในระบบ</div>')+'</div>';
+   +(hol.length?pgBox('hol',hol,function(rs){return rs.map(function(h){return '<tr><td>'+esc(thLong(h.d))+'</td><td>'+esc(h.n)+'</td><td><button class="btn sm danger" data-act="delhol" data-d="'+esc(h.d)+'"'+(canCfg?'':' disabled')+'>ลบ</button></td></tr>'}).join('')},function(h){return '<div class="tbl-wrap"><table class="t"><thead><tr><th>วันที่</th><th>วันหยุด</th><th></th></tr></thead><tbody>'+h+'</tbody></table></div>'}):'<div class="empty">ยังไม่มีวันหยุดในระบบ</div>')+'</div>'
+   +(S.isOwner?'<div class="section"><h2>ล้างข้อมูลการลา</h2><p class="muted small">ใช้ลบข้อมูลทดสอบก่อนเริ่มใช้งานจริง บัญชีผู้ใช้ โปรไฟล์ ลายเซ็น ผู้ลงนาม และวันหยุดไม่ถูกลบ</p><button class="btn danger" data-act="resetdata">ล้างข้อมูลการลาทั้งหมด</button></div>':'');
 }
 function viewProfile(){
   var p=S.profile||{};
@@ -1419,6 +1427,26 @@ function handoverHtml(r,a,cfg){
    +'</div>';
 }
 
+function resetDialog(){
+  var m=window.__modal('<h3>ล้างข้อมูลการลาทั้งหมด</h3><div class="notice">ใบลา การลงนาม และสถิติการลาของ<b>ทุกคน</b>จะถูกลบออกจากแอพ</div>'
+   +'<label style="flex-direction:row;align-items:center;gap:8px;display:flex"><input type="checkbox" id="rs-vac" checked style="width:20px;height:20px;flex:none">ลบรายการเพิ่ม/ลดวันลาพักผ่อนด้วย</label>'
+   +'<label>พิมพ์คำว่า <b>ลบ</b> เพื่อยืนยัน<input id="rs-word" autocomplete="off"></label><label>PIN ผู้ดูแลระบบ<input id="rs-pin" type="password" autocomplete="off"></label>'
+   +'<div id="rs-err" class="lg-err" role="alert"></div><div class="actions"><button class="btn danger" id="rs-ok">ล้างข้อมูล</button><button class="btn" id="rs-no">ยกเลิก</button></div>');
+  m.querySelector('#rs-no').onclick=window.__closeModal;
+  m.querySelector('#rs-ok').onclick=async function(){
+    var er=m.querySelector('#rs-err'),pin=m.querySelector('#rs-pin').value;
+    if(m.querySelector('#rs-word').value.trim()!=='ลบ'){er.textContent='พิมพ์คำว่า ลบ ให้ถูกต้อง';return}
+    if(!pin){er.textContent='ใส่ PIN';return}
+    this.disabled=true;er.textContent='กำลังสำรองและลบข้อมูล…';
+    try{
+      var res=await window.__reset(pin,m.querySelector('#rs-vac').checked);
+      closePane();
+      window.__modal('<h3>ล้างข้อมูลแล้ว</h3><p>สำรองข้อมูลเดิมไว้ในชีตชื่อ <b>'+esc(res.backup)+'</b></p><div class="actions"><button class="btn primary" id="rs-done">ปิด</button></div>').querySelector('#rs-done').onclick=window.__closeModal;
+    }catch(err){
+      er.textContent=err.msg==='bad_old'?'PIN ไม่ถูกต้อง':err.msg==='invalid'?'หลังบ้านยังเป็นรุ่นเก่า ให้ Deploy Code.gs เวอร์ชันใหม่ก่อน':'ล้างข้อมูลไม่สำเร็จ ลองอีกครั้ง';this.disabled=false;
+    }
+  };
+}
 /* ---------- writes ---------- */
 async function saveStage(uid,id,stage,btn){
   if(S.busy)return;
@@ -1471,6 +1499,35 @@ async function applySignerRoles(plan){
     if(c.list.length)await ref.set({list:c.list,headArea:(S.headArea&&S.headArea[c.uid])||'both'});else await ref.delete();
   }
 }
+/* ตั้งบทบาทตอนสร้างบัญชี: ใส่ชื่อใน "ผู้ลงนาม" ให้เลย บทบาทจึงตรงกันกับหน้าตั้งค่า */
+function unitHit(unit,name){var u=UNITS.filter(function(x){return x[0]===name})[0];return !!u&&u[1].test(unit||'')}
+window.__roleCheck=function(role){
+  var c=S.cfg||{},old='';
+  if(role==='dir'&&c.directorUid)old=nameOfU(c.directorUid)||c.directorName;
+  if(role.indexOf('dep:')===0){
+    var unit=role.slice(4),ds=c.deputies||[],cur=ds.filter(function(x){return unitHit(x.unit,unit)})[0];
+    if(cur)old=cur.name;
+    else if(ds.length>=4){toast('รองผู้อำนวยการครบ 4 คนแล้ว ปรับที่ส่วนผู้ลงนามก่อน');return false}
+  }
+  return !old||confirm('ตำแหน่งนี้มี "'+old+'" อยู่แล้ว ต้องการให้บัญชีใหม่แทนหรือไม่');
+};
+window.__assignRole=async function(username,name,role,hr){
+  var u=(window.__users||[]).filter(function(x){return x.username===username})[0];
+  if(!u){toast('สร้างบัญชีแล้ว แต่ตั้งบทบาทไม่สำเร็จ ตั้งที่ส่วนผู้ลงนาม');return}
+  var p=JSON.parse(JSON.stringify(S.cfg||{})),touched=[u.id];
+  p.deputies=p.deputies||[];p.heads=p.heads||[];
+  if(role==='dir'){if(p.directorUid)touched.push(p.directorUid);p.directorUid=u.id;p.directorName=name}
+  else if(role.indexOf('dep:')===0){
+    var unit=role.slice(4),row={name:name,unit:unit,uid:u.id},i=p.deputies.map(function(x){return unitHit(x.unit,unit)}).indexOf(true);
+    if(i<0)p.deputies.push(row);else{if(p.deputies[i].uid)touched.push(p.deputies[i].uid);p.deputies[i]=row}
+    p.deputyName=(p.deputies[0]||{}).name||'';
+  }else if(role==='head')p.heads.push({name:name,uid:u.id});
+  if(role&&!await saveCfgField(p))return;
+  try{
+    var list=holders('hr').concat(hr?[u.id]:[]);
+    await applySignerRoles(planSignerRoles(Object.assign({hr:list},p)).filter(function(c){return touched.indexOf(c.uid)>=0}));
+  }catch(err){toast('สร้างบัญชีแล้ว แต่ตั้งบทบาทไม่สำเร็จ ตั้งที่ส่วนผู้ลงนาม')}
+};
 async function saveSigners(){
   var p=Object.assign({orgName:$('#c-org').value.trim()||DEFAULT_ORG,directorName:$('#c-dir').value.trim(),ownerAll:$('#c-all').checked},collectSigners());
   var units=p.deputies.map(function(x){return x.unit}).filter(Boolean);
@@ -1552,6 +1609,7 @@ document.addEventListener('click',function(e){
   if(a==='tab'){S.tab=el.getAttribute('data-tab');S.rendered=false;closePane();render();return}
   if(a==='xlsx'){exportXlsx(el);return}
   if(a==='vacsave'){vacSave(el);return}
+  if(a==='resetdata'){resetDialog();return}
   if(a==='acadsave'){saveAcad(el.getAttribute('data-uid'),el.getAttribute('data-id'),el);return}
   if(a==='cancelreq'){cancelReq(el.getAttribute('data-id'));return}
   if(a==='opensub'){openSub(el.getAttribute('data-id'));return}

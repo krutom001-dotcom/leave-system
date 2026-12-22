@@ -834,8 +834,8 @@ function viewProfile(){
 
 /* ---------- nav / render ---------- */
 function tabsFor(){
-  var t=[['mine','ใบลาของฉัน',0]];
-  if(!S.profile)return [['profile','ลงทะเบียน',0]];
+  var t=S.isOwner?[]:[['mine','ใบลาของฉัน',0]];   /* ผู้ดูแลระบบไม่มีเมนูยื่นใบลาและโปรไฟล์ */
+  if(!S.profile&&!S.isOwner)return [['profile','ลงทะเบียน',0]];
   var q=function(s){return S.canEdit?queueRows(s).wait.length:0};
   if((S.subTasks||[]).length)t.push(['subs','ผู้ปฏิบัติหน้าที่แทน',subPending()]);
   if(has('head'))t.push(['head','หัวหน้างาน',q('head')]);
@@ -843,7 +843,7 @@ function tabsFor(){
   if(has('dep'))t.push(['dep','รองผู้อำนวยการ',q('dep')+acadQueue().length]);
   if(has('dir'))t.push(['dir','ผู้อำนวยการ',q('dir')]);
   if(S.isOwner||has('hr'))t.push(['admin','ตั้งค่า',0]);
-  t.push(['profile','โปรไฟล์',0]);
+  if(!S.isOwner)t.push(['profile','โปรไฟล์',0]);
   return t;
 }
 var pending=false;
@@ -851,8 +851,8 @@ function schedule(){if(pending)return;pending=true;requestAnimationFrame(functio
 function render(){
   $('#orgname').textContent=org();
   var who=$('#who');
-  if(S.uid&&S.profile){
-    who.innerHTML='<b>'+esc(S.profile.name)+'</b>'+(ownerAll()?'<span class="chip role">ผู้ดูแลระบบ · ทำได้ทุกบทบาท (โหมดทดสอบ)</span>':S.myRoles.map(function(r){return '<span class="chip role">'+ROLE_LABEL[r]+'</span>'}).join('')+(S.isOwner?'<span class="chip role">ผู้ดูแลระบบ</span>':''));
+  if(S.uid&&(S.profile||S.isOwner)){
+    who.innerHTML='<b>'+esc((S.profile&&S.profile.name)||S.meName)+'</b>'+(ownerAll()?'<span class="chip role">ผู้ดูแลระบบ · ทำได้ทุกบทบาท (โหมดทดสอบ)</span>':S.myRoles.map(function(r){return '<span class="chip role">'+ROLE_LABEL[r]+'</span>'}).join('')+(S.isOwner?'<span class="chip role">ผู้ดูแลระบบ</span>':''));
   }else who.innerHTML='';
   var view=$('#view');
   if(S.err){view.innerHTML='<div class="notice">เชื่อมต่อข้อมูลไม่ได้ ('+esc(S.err)+') ลองเปิดหน้านี้ใหม่</div>';$('#nav').innerHTML='';return}

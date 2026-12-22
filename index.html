@@ -917,20 +917,20 @@ function openComposer(pre){
    +'<p class="hint">ลายเซ็นของคุณจะถูกใส่บนใบลาอัตโนมัติจากโปรไฟล์</p></form>'
    +'<h3 style="margin-top:8px">ตัวอย่างใบลา</h3><div class="papers" id="f-prev"></div>');
   var touched=false,subSig=null;
-  var hoRows=((pre.handover&&pre.handover.rows)||[]).map(function(x){return Object.assign({},x)});
-  if(!hoRows.length)hoRows=[{date:'',period:'',task:'',skill:'',toUid:'',toName:''}];
+  var hoRows=((pre.handover&&pre.handover.rows)||[]).map(function(x){var y=Object.assign({},x);y.task=hoTask(y);delete y.skill;return y});
+  if(!hoRows.length)hoRows=[{date:'',period:'',task:'',toUid:'',toName:''}];
   function renderHo(){
     var o=(S.dir||[]).filter(function(x){return x.id!==S.uid});
     $('#ho-rows').innerHTML=hoRows.map(function(x,i){
       return '<div class="ho-row"><label>วันที่<input type="date" data-hof="date" data-i="'+i+'" value="'+esc(x.date||'')+'"></label><label>คาบที่<input data-hof="period" data-i="'+i+'" value="'+esc(x.period||'')+'"></label>'
-       +'<label>งานในหน้าที่หรืองานสอน<input data-hof="task" data-i="'+i+'" value="'+esc(x.task||'')+'"></label><label>สาขา/ทักษะ<input data-hof="skill" data-i="'+i+'" value="'+esc(x.skill||'')+'"></label>'
+       +'<label style="grid-column:span 2">งานในหน้าที่หรืองานสอน<input data-hof="task" data-i="'+i+'" value="'+esc(x.task||'')+'"></label>'
        +'<label>ผู้รับมอบ<select data-hof="to" data-i="'+i+'"><option value="">— พิมพ์ชื่อเอง —</option>'+o.map(function(d){return '<option value="'+esc(d.id)+'"'+(d.id===x.toUid?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select></label>'
        +'<label>ชื่อผู้รับมอบ<input data-hof="toName" data-i="'+i+'" value="'+esc(x.toName||'')+'"></label>'
        +(hoRows.length>1?'<button type="button" class="btn sm" data-ho="del" data-i="'+i+'">ลบแถว</button>':'')+'</div>'}).join('');
   }
   function readHandover(){
     if((($('input[name=f-type]:checked')||{}).value)!=='vacation')return undefined;
-    var rs=hoRows.filter(function(x){return x.task||x.date||x.period||x.skill||x.toName||x.toUid});
+    var rs=hoRows.filter(function(x){return x.task||x.date||x.period||x.toName||x.toUid});
     return rs.length?{rows:rs}:undefined;
   }
   renderHo();
@@ -963,7 +963,7 @@ function openComposer(pre){
   var cf=$('#cf');
   cf.addEventListener('input',function(e){if(e.target.id==='f-days')touched=true;if(e.target.id==='f-start'||e.target.id==='f-end'){var s=$('#f-start').value,en=$('#f-end').value;if(s&&(!en||en<s)&&e.target.id==='f-start')$('#f-end').value=s;auto()}update()});
   cf.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-ho]');if(!b)return;
-    if(b.getAttribute('data-ho')==='add')hoRows.push({date:$('#f-start').value||'',period:'',task:'',skill:'',toUid:'',toName:''});
+    if(b.getAttribute('data-ho')==='add')hoRows.push({date:$('#f-start').value||'',period:'',task:'',toUid:'',toName:''});
     else hoRows.splice(+b.getAttribute('data-i'),1);
     renderHo();update()});
   cf.addEventListener('input',function(e){var f=e.target.getAttribute&&e.target.getAttribute('data-hof');if(!f)return;var x=hoRows[+e.target.getAttribute('data-i')];if(x){x[f]=e.target.value;update()}});
@@ -1296,6 +1296,7 @@ async function vacSave(btn){
 var subSigTmp=null;
 function vacCarry(){var st=($('#f-start')||{}).value||today();return vacAdj(S.uid,fyOf(st))}
 function dirOpts(sel){return (S.dir||[]).filter(function(x){return x.id!==S.uid}).map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===sel?' selected':'')+'>'+esc(x.name)+(x.position?' · '+esc(x.position):'')+'</option>'}).join('')}
+function hoTask(x){return [x.task,x.skill].filter(Boolean).join(' ')}
 function signersOf(r){return r.signers||(r.subUid?[r.subUid]:[])}
 function sigOf(r,uid){var g=r.sigs&&r.sigs[uid];if(g&&g.status)return g.status;return uid===r.subUid&&r.subStatus?r.subStatus:''}
 function sigStatus(r){var sg=signersOf(r);if(!sg.length)return 'none';var w=false;for(var i=0;i<sg.length;i++){var g=sigOf(r,sg[i]);if(g==='declined')return 'declined';if(g!=='ok')w=true}return w?'wait':'ok'}
@@ -1420,7 +1421,7 @@ function handoverHtml(r,a,cfg){
   function dt(x,k){if(!x)return '<span class="u" style="min-width:'+k+'px">&nbsp;</span>';var p=parse(x);return U(String(p.getDate()),36)+' เดือน '+U(TH_M[p.getMonth()],80)+' พ.ศ. '+U(String(p.getFullYear()+543),50)}
   var trs=rs.map(function(x){
     var g=x&&x.toUid&&r.sigs&&r.sigs[x.toUid]&&r.sigs[x.toUid].status==='ok'?r.sigs[x.toUid].sig:null;
-    return '<tr><td>'+(x&&x.date?esc(thShort(x.date)):'&nbsp;')+'</td><td>'+(x?esc(x.period||''):'')+'</td><td class="l">'+(x?esc(x.task||''):'')+'</td><td class="l">'+(x?esc(x.skill||''):'')+'</td><td class="l">'+(x?esc(x.toName||''):'')+'</td><td>'+(g?sigSvg(g):'')+'</td></tr>'}).join('');
+    return '<tr><td>'+(x&&x.date?esc(thShort(x.date)):'&nbsp;')+'</td><td>'+(x?esc(x.period||''):'')+'</td><td class="l">'+(x?esc(hoTask(x)):'')+'</td><td class="l">'+(x?esc(x.toName||''):'')+'</td><td>'+(g?sigSvg(g):'')+'</td></tr>'}).join('');
   /* ช่องขวาเป็นของรองฯ ฝ่ายวิชาการเท่านั้น: แสดงลายเซ็นเฉพาะเมื่อรองฯ ฝ่ายวิชาการเป็นผู้ลงนามเอง */
   var ac=acadDeputy(cfg);
   var head=a.head||null,dep=a.acad||(ac&&ac.uid&&a.dep&&a.dep.by===ac.uid?a.dep:null);
@@ -1432,7 +1433,7 @@ function handoverHtml(r,a,cfg){
    +'<div><b>เรียน</b> ผู้อำนวยการ'+esc(cfg.orgName||DEFAULT_ORG)+'</div>'
    +'<p class="ind">ตามที่ข้าพเจ้า (ชื่อ-สกุล) '+U(r.name,170)+' ได้ขอลา '+U(TYPES[r.type].label,80)+' / ไปราชการ '+U('',60)+' ตั้งแต่วันที่ '+dt(r.start,40)+' ถึงวันที่ '+dt(r.end,40)+'</p>'
    +'<p class="ind">เพื่อให้งานดำเนินไปด้วยความเรียบร้อย ข้าพเจ้าขอมอบหมายงานในหน้าที่ที่รับผิดชอบหรืองานการสอนให้ผู้อื่นรับผิดชอบ ตามตารางข้างล่างนี้</p>'
-   +'<table class="st ho-t"><tr><th rowspan="2">วัน เดือน ปี</th><th rowspan="2">คาบที่</th><th rowspan="2">งานในหน้าที่หรืองานสอน</th><th rowspan="2">สาขา/ทักษะ</th><th colspan="2">ข้าพเจ้ามอบให้</th></tr><tr><th>ชื่อผู้รับผิดชอบ</th><th>ลายมือชื่อ</th></tr>'+trs+'</table>'
+   +'<table class="st ho-t"><tr><th rowspan="2">วัน เดือน ปี</th><th rowspan="2">คาบที่</th><th rowspan="2">งานในหน้าที่หรืองานสอน</th><th colspan="2">ข้าพเจ้ามอบให้</th></tr><tr><th>ชื่อผู้รับผิดชอบ</th><th>ลายมือชื่อ</th></tr>'+trs+'</table>'
    +'<p class="ind" style="margin-top:8px">จึงเรียนมาเพื่อโปรดทราบและพิจารณา</p>'
    +'<div class="sm" style="text-align:right;margin-right:60px">ขอแสดงความนับถือ</div>'
    +sgn(r.sig,r.name,r.position||'','(ลงชื่อ)')

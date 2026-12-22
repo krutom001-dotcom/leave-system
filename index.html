@@ -232,6 +232,15 @@ label{font-weight:600}
 .login{background:#e8f4ff}
 .lg-card{border:1.5px solid var(--line)}
 .sigprev{width:230px;border:1.5px dashed var(--line);border-radius:10px;padding:4px;background:#fff}.sigprev svg{width:100%;height:auto;display:block}
+.sgn-box{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:6px}
+.sgn-box h4{margin:0;color:var(--accent);font-size:1.08rem}
+.sgn-row{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+.sgn-th{font-size:.85rem;color:var(--muted)}
+.sgn-unit{display:flex;align-items:center;gap:6px;min-width:0}.sgn-unit b{flex:none}
+.sgn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.sgn-box input:not([type=checkbox]),.sgn-box select{min-height:40px;padding:5px 10px}
+.sgn-help summary{cursor:pointer;color:var(--accent);font-weight:600}
+@media (max-width:700px){.sgn-th{display:none}.sgn-row{grid-template-columns:minmax(0,1fr);padding-bottom:10px;border-bottom:1px solid var(--line)}}
 .cfgrow{display:grid;grid-template-columns:2fr 1.4fr 2fr;gap:8px;align-items:end}.cfgrow.two{grid-template-columns:2fr 2fr}@media (max-width:700px){.cfgrow,.cfgrow.two{grid-template-columns:1fr}}
 </style>
 
@@ -817,9 +826,9 @@ function viewAdmin(){
   var hol=(S.cfg.holidays||[]).slice().sort(function(a,b){return a.d<b.d?-1:1});
   var canCfg=S.isOwner;
   return needEditor()
-   +((S.isOwner||has('hr'))?__usersHtml():'')+'<div class="section"><h2>ข้อมูลหน่วยงานบนใบลา</h2><div class="form" style="max-width:640px">'
+   +((S.isOwner||has('hr'))?__usersHtml():'')+'<div class="section"><h2>ข้อมูลหน่วยงานบนใบลา</h2><div class="form" style="max-width:960px">'
    +'<label>ชื่อหน่วยงาน<input id="c-org" value="'+esc(org())+'"></label>'
-   +'<h3 style="margin:8px 0 2px">ผู้ลงนามบนใบลา</h3><p class="hint">พิมพ์ชื่อ (พร้อมคำนำหน้า) ที่จะแสดงใต้ช่องลงนาม และเลือกบัญชีของผู้นั้นเพื่อให้ระบบดึงลายเซ็นจากโปรไฟล์มาใช้เมื่อกดอนุมัติ บทบาทของทุกคน (รวมเจ้าหน้าที่บุคคล) จะเพิ่มและลบตามรายชื่อนี้โดยอัตโนมัติ มีผลเต็มที่เมื่อผู้ใช้ออกจากระบบแล้วเข้าใหม่</p><p class="hint">• ภายในศูนย์ฯ: ผู้ยื่นเลือกรองผู้อำนวยการผู้ให้ความเห็นจากรายการนี้ • หน่วยบริการ: เลือกหัวหน้างานจากรายการนี้ • ทั้งสองกรณี ขั้นรองผู้อำนวยการส่งถึงรองที่ระบุฝ่าย "บุคคล" คนเดียว ยกเว้นจ้างเหมาบริการส่งถึงรองที่ระบุฝ่าย "แผนงานและงบประมาณ" และจบที่ขั้นนั้น </p>'
+   +'<h3 style="margin:8px 0 2px">ผู้ลงนามบนใบลา</h3><details class="sgn-help"><summary>วิธีตั้งค่าและเส้นทางใบลา</summary><p class="hint">พิมพ์ชื่อ (พร้อมคำนำหน้า) ที่จะแสดงใต้ช่องลงนาม และเลือกบัญชีของผู้นั้นเพื่อให้ระบบดึงลายเซ็นจากโปรไฟล์มาใช้เมื่อกดอนุมัติ บทบาทของทุกคน (รวมเจ้าหน้าที่บุคคล) จะเพิ่มและลบตามรายชื่อนี้โดยอัตโนมัติ มีผลเต็มที่เมื่อผู้ใช้ออกจากระบบแล้วเข้าใหม่</p><p class="hint">• ภายในศูนย์ฯ: ผู้ยื่นเลือกรองผู้อำนวยการผู้ให้ความเห็นจากรายการนี้ • หน่วยบริการ: เลือกหัวหน้างานจากรายการนี้ • ทั้งสองกรณี ขั้นรองผู้อำนวยการส่งถึงรองที่ระบุฝ่าย "บุคคล" คนเดียว ยกเว้นจ้างเหมาบริการส่งถึงรองที่ระบุฝ่าย "แผนงานและงบประมาณ" และจบที่ขั้นนั้น </p></details>'
    +signerRows(canCfg)
    +'<label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="c-all"'+(S.cfg.ownerAll!==false?' checked':'')+(S.isOwner?'':' disabled')+' style="width:20px;height:20px;min-height:0;flex:none"><span>ผู้ดูแลระบบทำหน้าที่ได้ทุกบทบาท รวมถึงลงนามใบลาของตนเอง (โหมดทดสอบ ปิดได้เมื่อเริ่มใช้งานจริง)</span></label>'
    +'<div class="actions"><button class="btn primary" data-act="savecfg"'+(canCfg?'':' disabled')+'>บันทึกข้อมูลหน่วยงาน</button></div></div></div>'
@@ -1036,12 +1045,19 @@ function signerRows(can){
   var deps=(c.deputies||[]).slice(0,4);while(deps.length<4)deps.push({});
   if(!deps.some(function(x){return x&&x.name})&&c.deputyName)deps[0]={name:c.deputyName};
   var hds=(c.heads||[]).slice();if(hds.length&&hds.length>=2)hds.push({});while(hds.length<2)hds.push({});
-  h+='<div class="cfgrow two"><label>ผู้อำนวยการ<input id="c-dir" value="'+esc(c.directorName||'')+'"'+dis+'></label><label>บัญชีของผู้อำนวยการ<select id="c-dira" data-fill="c-dir"'+dis+'>'+acctOpts(c.directorUid)+'</select></label></div>';
-  deps.forEach(function(x,i){h+='<div class="cfgrow"><label>รองผู้อำนวยการ '+(i+1)+'<input id="c-dep'+i+'" value="'+esc(x.name||'')+'"'+dis+'></label><label>ฝ่าย<select id="c-depu'+i+'"'+dis+'>'+unitOpts(x.unit)+'</select></label><label>บัญชี<select id="c-depa'+i+'" data-fill="c-dep'+i+'"'+dis+'>'+acctOpts(x.uid)+'</select></label></div>'});
+  function txt(id,v,label){return '<input id="'+id+'" value="'+esc(v||'')+'" placeholder="ชื่อ–สกุล พร้อมคำนำหน้า" aria-label="ชื่อ '+label+'"'+dis+'>'}
+  function acct(id,uid,fill,label){return '<select id="'+id+'"'+(fill?' data-fill="'+fill+'"':'')+' aria-label="บัญชี '+label+'"'+dis+'>'+acctOpts(uid)+'</select>'}
+  var th='<div class="sgn-row sgn-th" aria-hidden="true"><span>ตำแหน่ง / ฝ่าย</span><span>ชื่อที่แสดงบนใบลา</span><span>บัญชีผู้ใช้</span></div>';
+  h+='<div class="sgn-box"><h4>ผู้บริหาร</h4>'+th
+    +'<div class="sgn-row"><b>ผู้อำนวยการ</b>'+txt('c-dir',c.directorName,'ผู้อำนวยการ')+acct('c-dira',c.directorUid,'c-dir','ผู้อำนวยการ')+'</div>';
+  deps.forEach(function(x,i){var l='รองผู้อำนวยการ '+(i+1);h+='<div class="sgn-row"><span class="sgn-unit"><b>รองฯ</b><select id="c-depu'+i+'" aria-label="ฝ่ายของ'+l+'"'+dis+'>'+unitOpts(x.unit)+'</select></span>'+txt('c-dep'+i,x.name,l)+acct('c-depa'+i,x.uid,'c-dep'+i,l)+'</div>'});
+  h+='</div>';
   var hrs=holders('hr').filter(nameOfU);if(hrs.length>=2)hrs.push('');while(hrs.length<2)hrs.push('');
-  hrs.forEach(function(u,i){h+='<div class="cfgrow two"><label>เจ้าหน้าที่บุคคล '+(i+1)+' (บัญชี)<select id="c-hr'+i+'"'+dis+'>'+acctOpts(u)+'</select></label></div>'});
-  hds.forEach(function(x,i){h+='<div class="cfgrow two"><label>หัวหน้างาน '+(i+1)+'<input id="c-hd'+i+'" value="'+esc(x.name||'')+'"'+dis+'></label><label>บัญชี<select id="c-hda'+i+'" data-fill="c-hd'+i+'"'+dis+'>'+acctOpts(x.uid)+'</select></label></div>'});
-  return h;
+  h+='<div class="sgn-box"><h4>เจ้าหน้าที่บุคคล</h4><div class="sgn-grid">';
+  hrs.forEach(function(u,i){h+=acct('c-hr'+i,u,'','เจ้าหน้าที่บุคคล '+(i+1))});
+  h+='</div></div><div class="sgn-box"><h4>หัวหน้างานหน่วยบริการ</h4>';
+  hds.forEach(function(x,i){var l='หัวหน้างาน '+(i+1);h+='<div class="sgn-row"><b>'+l+'</b>'+txt('c-hd'+i,x.name,l)+acct('c-hda'+i,x.uid,'c-hd'+i,l)+'</div>'});
+  return h+'</div>';
 }
 function collectSigners(){
   var deps=[0,1,2,3].map(function(i){return {name:$('#c-dep'+i).value.trim(),unit:$('#c-depu'+i).value.trim(),uid:$('#c-depa'+i).value}}).filter(function(x){return x.name||x.uid});

@@ -807,15 +807,12 @@ function viewHr(){
    +'<div id="regTable">'+regTable()+'</div></div>';
 }
 function viewAdmin(){
-  var staff=__staffList(S).sort(function(a,b){return String(a.p.name).localeCompare(String(b.p.name),'th')});
   var hol=(S.cfg.holidays||[]).slice().sort(function(a,b){return a.d<b.d?-1:1});
   var canCfg=S.isOwner;
   return needEditor()
-   +'<div class="section"><h2>บุคลากรและบทบาท</h2><p class="muted small">ติ๊กเฉพาะเจ้าหน้าที่บุคคลที่นี่ ส่วนบทบาทผู้อำนวยการ รองฯ และหัวหน้างาน ระบบกำหนดให้ตาม "ผู้ลงนามบนใบลา" ด้านล่าง บทบาทมีผลเต็มที่เมื่อผู้ใช้ออกจากระบบแล้วเข้าใหม่</p>'
-   +'<div class="filters"><input id="rm-q" type="search" placeholder="ค้นหาชื่อหรือตำแหน่ง (ครูหลายร้อยคน พิมพ์ค้นหาได้)" value="'+esc((S.rm&&S.rm.q)||'')+'" aria-label="ค้นหาบุคลากร"></div><div id="rm-list">'+roleList()+'</div></div>'
    +((S.isOwner||has('hr'))?__usersHtml():'')+'<div class="section"><h2>ข้อมูลหน่วยงานบนใบลา</h2><div class="form" style="max-width:640px">'
    +'<label>ชื่อหน่วยงาน<input id="c-org" value="'+esc(org())+'"></label>'
-   +'<h3 style="margin:8px 0 2px">ผู้ลงนามบนใบลา</h3><p class="hint">พิมพ์ชื่อ (พร้อมคำนำหน้า) ที่จะแสดงใต้ช่องลงนาม และเลือกบัญชีของผู้นั้นเพื่อให้ระบบดึงลายเซ็นจากโปรไฟล์มาใช้เมื่อกดอนุมัติ บทบาทจะเพิ่มและลบตามรายชื่อนี้โดยอัตโนมัติ</p><p class="hint">• ภายในศูนย์ฯ: ผู้ยื่นเลือกรองผู้อำนวยการผู้ให้ความเห็นจากรายการนี้ • หน่วยบริการ: เลือกหัวหน้างานจากรายการนี้ • ทั้งสองกรณี ขั้นรองผู้อำนวยการส่งถึงรองที่ระบุฝ่าย "บุคคล" คนเดียว ยกเว้นจ้างเหมาบริการส่งถึงรองที่ระบุฝ่าย "แผนงานและงบประมาณ" และจบที่ขั้นนั้น </p>'
+   +'<h3 style="margin:8px 0 2px">ผู้ลงนามบนใบลา</h3><p class="hint">พิมพ์ชื่อ (พร้อมคำนำหน้า) ที่จะแสดงใต้ช่องลงนาม และเลือกบัญชีของผู้นั้นเพื่อให้ระบบดึงลายเซ็นจากโปรไฟล์มาใช้เมื่อกดอนุมัติ บทบาทของทุกคน (รวมเจ้าหน้าที่บุคคล) จะเพิ่มและลบตามรายชื่อนี้โดยอัตโนมัติ มีผลเต็มที่เมื่อผู้ใช้ออกจากระบบแล้วเข้าใหม่</p><p class="hint">• ภายในศูนย์ฯ: ผู้ยื่นเลือกรองผู้อำนวยการผู้ให้ความเห็นจากรายการนี้ • หน่วยบริการ: เลือกหัวหน้างานจากรายการนี้ • ทั้งสองกรณี ขั้นรองผู้อำนวยการส่งถึงรองที่ระบุฝ่าย "บุคคล" คนเดียว ยกเว้นจ้างเหมาบริการส่งถึงรองที่ระบุฝ่าย "แผนงานและงบประมาณ" และจบที่ขั้นนั้น </p>'
    +signerRows(canCfg)
    +'<label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="c-all"'+(S.cfg.ownerAll!==false?' checked':'')+(S.isOwner?'':' disabled')+' style="width:20px;height:20px;min-height:0;flex:none"><span>ผู้ดูแลระบบทำหน้าที่ได้ทุกบทบาท รวมถึงลงนามใบลาของตนเอง (โหมดทดสอบ ปิดได้เมื่อเริ่มใช้งานจริง)</span></label>'
    +'<div class="actions"><button class="btn primary" data-act="savecfg"'+(canCfg?'':' disabled')+'>บันทึกข้อมูลหน่วยงาน</button></div></div></div>'
@@ -1033,6 +1030,8 @@ function signerRows(can){
   var hds=(c.heads||[]).slice();if(hds.length&&hds.length>=2)hds.push({});while(hds.length<2)hds.push({});
   h+='<div class="cfgrow two"><label>ผู้อำนวยการ<input id="c-dir" value="'+esc(c.directorName||'')+'"'+dis+'></label><label>บัญชีของผู้อำนวยการ<select id="c-dira" data-fill="c-dir"'+dis+'>'+acctOpts(c.directorUid)+'</select></label></div>';
   deps.forEach(function(x,i){h+='<div class="cfgrow"><label>รองผู้อำนวยการ '+(i+1)+'<input id="c-dep'+i+'" value="'+esc(x.name||'')+'"'+dis+'></label><label>ฝ่าย<select id="c-depu'+i+'"'+dis+'>'+unitOpts(x.unit)+'</select></label><label>บัญชี<select id="c-depa'+i+'" data-fill="c-dep'+i+'"'+dis+'>'+acctOpts(x.uid)+'</select></label></div>'});
+  var hrs=holders('hr').filter(nameOfU);if(hrs.length>=2)hrs.push('');while(hrs.length<2)hrs.push('');
+  hrs.forEach(function(u,i){h+='<div class="cfgrow two"><label>เจ้าหน้าที่บุคคล '+(i+1)+' (บัญชี)<select id="c-hr'+i+'"'+dis+'>'+acctOpts(u)+'</select></label></div>'});
   hds.forEach(function(x,i){h+='<div class="cfgrow two"><label>หัวหน้างาน '+(i+1)+'<input id="c-hd'+i+'" value="'+esc(x.name||'')+'"'+dis+'></label><label>บัญชี<select id="c-hda'+i+'" data-fill="c-hd'+i+'"'+dis+'>'+acctOpts(x.uid)+'</select></label></div>'});
   return h;
 }
@@ -1222,35 +1221,6 @@ document.addEventListener('change',function(e){
   pgRefresh(k);
 });
 
-/* ---------- บุคลากรและบทบาท: ค้นหา + แบ่งหน้าครั้งละ 5 คน ---------- */
-var RM_PAGE=5;
-function roleRowHtml(s){
-  var rl=(S.roles[s.id]||[]),other=rl.filter(function(r){return r!=='hr'});
-  return '<div class="item" style="cursor:default"><span class="i-top"><b>'+esc(s.p.name)+'</b><span class="muted small">'+esc(s.p.position||'')+'</span></span>'
-   +'<span class="rolecell"><label><input type="checkbox" data-act="role" data-uid="'+esc(s.id)+'" data-role="hr"'+(rl.indexOf('hr')>=0?' checked':'')+(S.isOwner?'':' disabled')+'>'+ROLE_LABEL.hr+'</label>'
-   +other.map(function(r){return '<span class="chip role">'+ROLE_LABEL[r]+'</span>'}).join('')+'</span></div>';
-}
-function roleList(){
-  var rm=S.rm||(S.rm={q:'',page:1}),q=String(rm.q||'').trim().toLowerCase();
-  var l=__staffList(S).sort(function(a,b){return String(a.p.name).localeCompare(String(b.p.name),'th')});
-  if(q)l=l.filter(function(x){return (String(x.p.name)+' '+String(x.p.position||'')).toLowerCase().indexOf(q)>=0});
-  var n=l.length,pages=Math.max(1,Math.ceil(n/RM_PAGE));
-  if(rm.page>pages)rm.page=pages;if(rm.page<1)rm.page=1;
-  if(!n)return '<div class="empty">'+(q?'ไม่พบรายชื่อที่ค้นหา':'ยังไม่มีบุคลากรลงทะเบียน')+'</div>';
-  var a=(rm.page-1)*RM_PAGE,rs=l.slice(a,a+RM_PAGE),o='';
-  for(var i=1;i<=pages;i++)o+='<option value="'+i+'"'+(i===rm.page?' selected':'')+'>หน้า '+i+' / '+pages+'</option>';
-  return '<div class="list">'+rs.map(roleRowHtml).join('')+'</div>'
-   +'<div class="filters" style="margin-top:10px;align-items:center"><button class="btn sm" data-rm="prev"'+(rm.page<=1?' disabled':'')+'>‹ ก่อนหน้า</button>'
-   +'<select id="rm-page" aria-label="เลือกหน้า">'+o+'</select><button class="btn sm" data-rm="next"'+(rm.page>=pages?' disabled':'')+'>ถัดไป ›</button>'
-   +'<span class="hint">แสดง '+(a+1)+'–'+(a+rs.length)+' จาก '+n+' รายชื่อ</span></div>';
-}
-function rmRefresh(){var b=$('#rm-list');if(b)b.innerHTML=roleList()}
-document.addEventListener('input',function(e){if(e.target.id==='rm-q'){var rm=S.rm||(S.rm={q:'',page:1});rm.q=e.target.value;rm.page=1;rmRefresh()}});
-document.addEventListener('click',function(e){
-  var b=e.target.closest&&e.target.closest('[data-rm]');if(!b)return;
-  var rm=S.rm||(S.rm={q:'',page:1});rm.page+=b.getAttribute('data-rm')==='next'?1:-1;rmRefresh();
-});
-
 /* ---------- วันลาพักผ่อน: เจ้าหน้าที่บุคคลเพิ่ม/ลดรายบุคคล ---------- */
 function vacItems(uid){return (S.vacadj&&S.vacadj[uid]&&S.vacadj[uid].items)||[]}
 function vacAdj(uid,fy){return vacItems(uid).reduce(function(t,x){return x.fy===fy?t+(+x.days||0):t},0)}
@@ -1419,11 +1389,6 @@ function headOpts(area,sel){
   var l=headChoices(area);
   return '<option value="">'+(area?(l.length?'— เลือก —':'— ยังไม่มีรายชื่อ ให้ผู้ดูแลระบบตั้งค่าผู้ลงนาม —'):'— เลือกสังกัดก่อน —')+'</option>'+l.map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===sel?' selected':'')+'>'+esc(x.name)+(x.pos?' · '+esc(x.pos):'')+'</option>'}).join('');
 }
-function headAreaSel(uid,rl){
-  if(rl.indexOf('head')<0)return '';var v=(S.headArea||{})[uid]||'both';
-  return '<label class="small" style="margin-top:4px">ดูแล <select data-act="headarea" data-uid="'+esc(uid)+'"'+(S.isOwner?'':' disabled')+'>'+[['both','ทั้งหน่วยบริการและภายในศูนย์ฯ'],['unit','หน่วยบริการ'],['center','ภายในศูนย์ฯ']].map(function(o){return '<option value="'+o[0]+'"'+(v===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>';
-}
-async function saveHeadArea(uid,val){try{await S.db.doc('roles/'+uid).set({list:S.roles[uid]||[],headArea:val});toast('บันทึกแล้ว')}catch(err){var m=errMsg(err);if(m)toast(m)}}
 /* ---------- ใบมอบหมายงาน (ลาพักผ่อน) ---------- */
 function handoverHtml(r,a,cfg){
   a=a||{};cfg=cfg||{};
@@ -1490,10 +1455,11 @@ function planSignerRoles(p){
   (p.deputies||[]).forEach(function(x){add(x.uid,['dep','head'])});
   (p.heads||[]).forEach(function(x){add(x.uid,['head'])});
   add(p.directorUid,['dir']);
+  (p.hr||[]).forEach(function(uid){add(uid,['hr'])});
   var all={},out=[];Object.keys(S.roles||{}).concat(Object.keys(want)).forEach(function(u){all[u]=1});
   Object.keys(all).forEach(function(uid){
     var cur=S.roles[uid]||[],w=want[uid]||[];
-    var next=cur.filter(function(r){return r==='hr'}).concat(w);
+    var next=w;
     var lost=cur.filter(function(r){return next.indexOf(r)<0});
     if(lost.length||next.some(function(r){return cur.indexOf(r)<0}))out.push({uid:uid,list:next,lost:lost});
   });
@@ -1509,17 +1475,12 @@ async function saveSigners(){
   var p=Object.assign({orgName:$('#c-org').value.trim()||DEFAULT_ORG,directorName:$('#c-dir').value.trim(),ownerAll:$('#c-all').checked},collectSigners());
   var units=p.deputies.map(function(x){return x.unit}).filter(Boolean);
   if(units.some(function(u,i){return units.indexOf(u)!==i})){toast('มีรองผู้อำนวยการฝ่ายเดียวกันซ้ำ กรุณาเลือกฝ่ายให้ต่างกัน');return}
-  var plan=planSignerRoles(p),lost=plan.filter(function(c){return c.lost.length});
+  var hr=$$('[id^="c-hr"]').map(function(el){return el.value}).filter(Boolean);
+  var plan=planSignerRoles(Object.assign({hr:hr},p)),lost=plan.filter(function(c){return c.lost.length&&nameOfU(c.uid)});
   if(lost.length&&!confirm('บทบาทต่อไปนี้จะถูกนำออก เพราะไม่อยู่ในรายชื่อผู้ลงนาม\n\n'+lost.map(function(c){return '• '+(nameOfU(c.uid)||(S.staff[c.uid]||{}).name||c.uid)+': '+c.lost.map(function(r){return ROLE_LABEL[r]}).join(', ')}).join('\n')+'\n\nใบลาที่ค้างรอบุคคลเหล่านี้จะลงนามไม่ได้ ต้องการบันทึกหรือไม่'))return;
   if(!await saveCfgField(p))return;
   try{await applySignerRoles(plan);if(plan.length)toast('บันทึกแล้ว และปรับบทบาทให้ '+plan.length+' คน')}
   catch(err){toast('บันทึกข้อมูลแล้ว แต่ปรับบทบาทไม่ครบ กดบันทึกอีกครั้ง')}
-}
-async function saveRole(uid,role,on){
-  var cur=(S.roles[uid]||[]).filter(function(r){return r!==role});if(on)cur.push(role);
-  try{
-    if(cur.length)await S.db.doc('roles/'+uid).set({list:cur,headArea:(S.headArea&&S.headArea[uid])||'both'});else await S.db.doc('roles/'+uid).delete();
-  }catch(err){var m=errMsg(err);if(m)toast(m)}
 }
 async function saveProfile(){
   if(S.busy)return;
@@ -1622,9 +1583,6 @@ document.addEventListener('change',function(e){
   if(el.getAttribute&&el.getAttribute('data-fill')){var ft=$('#'+el.getAttribute('data-fill'));if(ft&&!ft.value.trim()&&el.value){var fd=(S.dir||[]).filter(function(x){return x.id===el.value})[0];if(fd)ft.value=fd.name}return}
   if(el.id&&el.id.indexOf('rp-')===0){rpChange(el);return}
   if(el.id&&el.id.indexOf('vm-')===0){vacChange(el);return}
-  if(el.id==='rm-page'){(S.rm||(S.rm={q:'',page:1})).page=+el.value;rmRefresh();return}
-  if(el.getAttribute&&el.getAttribute('data-act')==='headarea'){saveHeadArea(el.getAttribute('data-uid'),el.value);return}
-  if(el.matches&&el.matches('[data-act="role"]')){saveRole(el.getAttribute('data-uid'),el.getAttribute('data-role'),el.checked);return}
   if(el.id==='fl-fy'){S.f.fy=el.value;pgReset('reg','regsum');$('#regTable').innerHTML=regTable()}
   if(el.id==='fl-type'){S.f.type=el.value;pgReset('reg','regsum');$('#regTable').innerHTML=regTable()}
   if(el.id==='fl-st'){S.f.status=el.value;pgReset('reg','regsum');$('#regTable').innerHTML=regTable()}

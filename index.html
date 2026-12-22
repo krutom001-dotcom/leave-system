@@ -152,6 +152,14 @@ table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums
 button,input,select,textarea{font-family:inherit}h1,h2,h3,h4{font-weight:700}
 .ho-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--surface)}
 .ho-row label{margin:0}
+.db-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0 16px}
+.db-kpi{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--surface)}.db-kpi b{display:block;font-size:1.5rem}
+.db-months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;text-align:center}
+.db-col{height:130px;display:flex;flex-direction:column;justify-content:flex-end;border-bottom:1px solid var(--line);padding:0 15%}.db-col i{display:block}
+.db-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.85rem;margin:8px 0 16px}.db-legend i{display:inline-block;width:10px;height:10px;margin-right:4px}
+.db-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+.db-row{display:grid;grid-template-columns:minmax(80px,38%) 1fr auto;gap:8px;align-items:center;font-size:.9rem;margin:6px 0}
+.db-track{height:10px;background:var(--line);border-radius:5px;overflow:hidden}.db-track i{display:block;height:100%}
 /* ชั้นตกแต่งทับบนสไตล์เดิม */
 :root{--brass:#b07d2b;--shadow:0 1px 2px rgba(24,32,51,.06),0 10px 28px -14px rgba(24,32,51,.22)}
 :root[data-theme="dark"],:root:not([data-theme="light"]){}
@@ -853,6 +861,46 @@ function viewProfile(){
 }
 
 /* ---------- nav / render ---------- */
+/* ---------- แดชบอร์ดภาพรวมการลา (เจ้าหน้าที่บุคคล และรองผู้อำนวยการฝ่ายบุคคล) ---------- */
+var DB_COL={sick:'#e8a020',personal:'#2a78d6',maternity:'#c2559a',vacation:'#1f9d6b'};
+var DB_NAME={sick:'ลาป่วย',personal:'ลากิจส่วนตัว',maternity:'ลาคลอดบุตร',vacation:'ลาพักผ่อน'};
+function showDash(){
+  if(S.tab==='hr')return true;
+  if(S.tab!=='dep')return false;
+  var p=persDeputy(S.cfg);return ownerAll()||!p||p.uid===S.uid;
+}
+function dashBar(label,val,max,color,unit){
+  return '<div class="db-row"><span>'+esc(label)+'</span><span class="db-track"><i style="width:'+(max?val/max*100:0)+'%;background:'+color+'"></i></span><b>'+val+' '+unit+'</b></div>';
+}
+function dashHtml(){
+  var now=today(),fy=+(S.dbFy||fyOf(now)),all=rows(),years=[fyOf(now)];
+  all.forEach(function(x){var y=x.r.start&&fyOf(x.r.start);if(y&&years.indexOf(y)<0)years.push(y)});
+  var list=all.filter(function(x){return x.r.start&&fyOf(x.r.start)===fy});
+  var ok=list.filter(function(x){return statusOf(x.a)==='approved'});
+  var days=function(l){return l.reduce(function(t,x){return t+(+x.r.days||0)},0)};
+  var onNow=all.filter(function(x){return statusOf(x.a)==='approved'&&x.r.start<=now&&x.r.end>=now});
+  var wait={wait_sub:0,wait_head:0,wait_hr:0,wait_dep:0,wait_dir:0};
+  list.forEach(function(x){var s=statusOf(x.a);if(s in wait)wait[s]++});
+  var waitN=Object.keys(wait).reduce(function(t,k){return t+wait[k]},0);
+  var months=[9,10,11,0,1,2,3,4,5,6,7,8].map(function(m){
+    var by={},sum=0;ok.forEach(function(x){if(parse(x.r.start).getMonth()===m){var d=+x.r.days||0;by[x.r.type]=(by[x.r.type]||0)+d;sum+=d}});
+    return {m:m,by:by,sum:sum}});
+  var mMax=Math.max.apply(null,months.map(function(x){return x.sum}).concat([1]));
+  var types=TYPE_KEYS.map(function(k){return {k:k,d:days(ok.filter(function(x){return x.r.type===k}))}});
+  var tMax=Math.max.apply(null,types.map(function(x){return x.d}));
+  var per={};ok.forEach(function(x){var q=per[x.uid]||(per[x.uid]={n:x.r.name||'-',d:0});q.d+=+x.r.days||0});
+  var top=Object.keys(per).map(function(k){return per[k]}).sort(function(a,b){return b.d-a.d}).slice(0,5);
+  var kpi=function(t,v){return '<div class="db-kpi"><span>'+t+'</span><b>'+v+'</b></div>'};
+  return '<div class="section"><div class="sh"><h2>ภาพรวมการลา</h2><label>ปีงบประมาณ <select id="db-fy">'
+    +years.sort().reverse().map(function(y){return '<option value="'+y+'"'+(y===fy?' selected':'')+'>'+(y+543)+'</option>'}).join('')+'</select></label></div>'
+    +'<div class="db-kpis">'+kpi('ลาวันนี้',onNow.length+' คน')+kpi('รอดำเนินการ',waitN+' ใบ')+kpi('อนุญาตแล้ว',ok.length+' ใบ')+kpi('รวมวันลา',days(ok)+' วัน')+'</div>'
+    +'<h3>วันลาที่อนุญาตแล้ว รายเดือน (นับตามวันเริ่มลา)</h3><div class="db-months">'
+    +months.map(function(x){return '<div><small>'+(x.sum||'&nbsp;')+'</small><div class="db-col">'+TYPE_KEYS.map(function(k){return x.by[k]?'<i title="'+DB_NAME[k]+' '+x.by[k]+' วัน" style="height:'+(x.by[k]/mMax*100)+'%;background:'+DB_COL[k]+'"></i>':''}).join('')+'</div><small>'+TH_MS[x.m]+'</small></div>'}).join('')+'</div>'
+    +'<div class="db-legend">'+TYPE_KEYS.map(function(k){return '<span><i style="background:'+DB_COL[k]+'"></i>'+DB_NAME[k]+'</span>'}).join('')+'</div>'
+    +'<div class="db-grid"><div><h3>แยกตามประเภท</h3>'+types.map(function(x){return dashBar(DB_NAME[x.k],x.d,tMax,DB_COL[x.k],'วัน')}).join('')+'</div>'
+    +'<div><h3>ใบลาที่ค้างแต่ละขั้น</h3>'+[['wait_sub','ผู้ปฏิบัติแทน'],['wait_head','หัวหน้างาน'],['wait_hr','บุคคล'],['wait_dep','รองผอ.'],['wait_dir','ผอ.']].map(function(s){return dashBar(s[1],wait[s[0]],waitN,'#5564b8','ใบ')}).join('')+'</div>'
+    +'<div><h3>ลามากที่สุด 5 อันดับ</h3>'+(top.length?top.map(function(x){return dashBar(x.n,x.d,top[0].d,'#2a78d6','วัน')}).join(''):'<p class="hint">ยังไม่มีใบลาที่อนุญาตแล้ว</p>')+'</div></div></div>';
+}
 function tabsFor(){
   var t=S.isOwner?[]:[['mine','ใบลาของฉัน',0]];   /* ผู้ดูแลระบบไม่มีเมนูยื่นใบลาและโปรไฟล์ */
   if(!S.profile&&!S.isOwner)return [['profile','ลงทะเบียน',0]];
@@ -888,7 +936,7 @@ function render(){
     S.rendered=true;return;
   }
   S.rendered=false;
-  view.innerHTML=S.tab==='mine'?viewMine():S.tab==='hr'?viewHr():S.tab==='head'?viewQueue('head'):S.tab==='dep'?viewQueue('dep'):S.tab==='dir'?viewQueue('dir'):S.tab==='admin'?viewAdmin():S.tab==='subs'?viewSubs():'';
+  view.innerHTML=(showDash()?dashHtml():'')+(S.tab==='mine'?viewMine():S.tab==='hr'?viewHr():S.tab==='head'?viewQueue('head'):S.tab==='dep'?viewQueue('dep'):S.tab==='dir'?viewQueue('dir'):S.tab==='admin'?viewAdmin():S.tab==='subs'?viewSubs():'');
 }
 
 /* ---------- panes ---------- */
@@ -1659,6 +1707,7 @@ document.addEventListener('click',function(e){
 document.addEventListener('change',function(e){
   var el=e.target;
   if(el.getAttribute&&el.getAttribute('data-fill')){var ft=$('#'+el.getAttribute('data-fill'));if(ft&&!ft.value.trim()&&el.value){var fd=(S.dir||[]).filter(function(x){return x.id===el.value})[0];if(fd)ft.value=fd.name}return}
+  if(el.id==='db-fy'){S.dbFy=el.value;schedule();return}
   if(el.id&&el.id.indexOf('rp-')===0){rpChange(el);return}
   if(el.id&&el.id.indexOf('vm-')===0){vacChange(el);return}
   if(el.id==='fl-fy'){S.f.fy=el.value;pgReset('reg','regsum');$('#regTable').innerHTML=regTable()}
